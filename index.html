@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whispers of Verdant Flame</title>
+<meta name="claude:search" content="A browser farming and action RPG in a fantasy village. Create a Human, Elf, Fairy or Nymph hero with custom hair, eyes, face and body, then till, plant, water and ship crops and fight monsters with race abilities. Four local save slots. A farm-life adventure game in the cozy harvest-sim genre.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="app">
+
+  <section id="screen-title" class="screen">
+    <canvas id="title-bg"></canvas>
+    <div class="title-box">
+      <h1>Whispers of<span>Verdant Flame</span></h1>
+      <p>Farm the land. Wield your race's gifts. Rekindle the forest.</p>
+      <div class="menu-col">
+        <button class="primary" data-act="new">New Game</button>
+        <button data-act="load">Load Game</button>
+        <button data-act="help">How to Play</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="screen-slots" class="screen hidden">
+    <div class="wrap">
+      <h2 id="slots-title">Save slots</h2>
+      <div id="slot-list"></div>
+      <div class="row"><button id="slots-back">Back</button><span class="note">Saves are stored in this browser on this PC. Use Backup code to move a save.</span></div>
+    </div>
+  </section>
+
+  <section id="screen-creator" class="screen hidden">
+    <div class="creator">
+      <div class="cr-left">
+        <div class="cr-head"><h2>Create your hero</h2><span id="cr-slot" class="pill"></span></div>
+        <canvas id="cr-preview" width="380" height="440"></canvas>
+        <div class="row center">
+          <button data-rot="-1" aria-label="Turn left">◀ Turn</button>
+          <button data-cr="random">Randomize</button>
+          <button data-rot="1" aria-label="Turn right">Turn ▶</button>
+        </div>
+        <label class="name">Name <input id="cr-name" maxlength="16" placeholder="Your hero's name" autocomplete="off"></label>
+        <p id="cr-err" class="note warn"></p>
+        <div class="row"><button data-cr="back">Back</button><button class="primary grow" data-cr="begin">Begin journey</button></div>
+      </div>
+      <div class="cr-mid">
+        <h4>Race</h4>
+        <div id="cr-races" class="races"></div>
+        <div id="cr-path"></div>
+        <div id="cr-info"></div>
+      </div>
+      <div class="cr-right" id="cr-opts"></div>
+    </div>
+  </section>
+
+  <section id="screen-game" class="screen hidden">
+    <div id="stage">
+      <canvas id="game" width="960" height="600"></canvas>
+      <div id="hud">
+        <div class="hud-l">
+          <div class="who"><b id="h-name"></b><span id="h-lv"></span></div>
+          <div class="bar hp" id="h-hp"><i></i><span></span></div>
+          <div class="bar sp" id="h-sp"><i></i><span></span></div>
+          <div class="bar xp" id="h-xp"><i></i></div>
+        </div>
+        <div class="hud-r">
+          <div id="h-date"></div>
+          <div id="h-time"></div>
+          <div id="h-gold"></div>
+          <div id="h-map"></div>
+        </div>
+        <div id="hotbar"></div>
+        <div id="abil"></div>
+        <div class="hint">E interact · I bag · Esc menu</div>
+      </div>
+      <div id="dialog" class="hidden"></div>
+      <div id="toasts"></div>
+    </div>
+  </section>
+
+  <div id="modal" class="hidden">
+    <div class="panel" role="dialog" aria-modal="true">
+      <header><h3></h3><button class="x" aria-label="Close">Close</button></header>
+      <div class="body"></div>
+    </div>
+  </div>
+</main>
+
+<script src="js/data.js"></script>
+<script src="js/save.js"></script>
+<script src="js/avatar.js"></script>
+<script src="js/maps.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script>WV.UI.init();</script>
+</body>
+</html>
