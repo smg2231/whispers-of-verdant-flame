@@ -4,9 +4,9 @@ WV.newSaveData = function (name, look) {
   return {
     version: 3, playTime: 0,
     player: {
-      name: name, look: look, level: 1, xp: 0, gold: 500, hp: null, sp: null, weaponLv: 1,
+      name: name, look: look, level: 1, xp: 0, gold: 500, hp: null, sp: null, weaponLv: 1, bagSlots: 10, gear: {},
       inventory: { moonradish_seed: 12, lavender_seed: 4, herb_tea: 2 },
-      map: 'forest', x: 43.5 * T, y: 27.4 * T, dir: 'up', can: 30, tool: 0, seedIdx: 0
+      map: 'forest', x: 43.5 * T, y: 27.4 * T, dir: 'up', can: 30, tool: 3, seedIdx: 0
     },
     world: { day: 1, season: 0, year: 1, minutes: WV.DAY_START, weather: 'Sunny', farm: {}, flags: {}, shipped: {},
              story: { ch: 1, visited: {} }, bonds: {}, avraGender: Math.random() < 0.5 ? 'f' : 'm' }
@@ -72,11 +72,16 @@ WV.Game = (function () {
 
   function info() { return WV.raceInfo(p.look.race, p.look.path); }
   function stats() {
-    const b = WV.RACES[p.look.race].stats;
+    const b = WV.RACES[p.look.race].stats, gr = gearBonus();
     return {
-      maxHp: b.hp + (p.level - 1) * 12, maxSp: b.sp + (p.level - 1) * 8,
-      atk: b.atk + (p.level - 1) * 2 + (p.weaponLv - 1) * 5, def: b.def + (p.level - 1), spd: b.spd
+      maxHp: b.hp + (p.level - 1) * 12 + gr.hp, maxSp: b.sp + (p.level - 1) * 8 + gr.sp,
+      atk: b.atk + (p.level - 1) * 2 + (p.weaponLv - 1) * 5, def: b.def + (p.level - 1) + gr.def, spd: b.spd, gearDef: gr.def
     };
+  }
+  function gearBonus() {
+    const o = { def: 0, hp: 0, sp: 0 }; const gear = p.gear || {};
+    Object.keys(gear).forEach(function (s) { const it = WV.ITEMS[gear[s]]; if (it) { o.def += it.def || 0; o.hp += it.hp || 0; o.sp += it.sp || 0; } });
+    return o;
   }
   function isRace(r, path) { return p.look.race === r && (!path || p.look.path === path); }
 
@@ -84,13 +89,18 @@ WV.Game = (function () {
   function enterMap(id, tx, ty, silent) {
     G.mapId = id; G.map = maps[id]; p.map = id;
     p.x = tx * T; p.y = (ty + 0.6) * T; p.safeX = p.x; p.safeY = p.y;
+    if (G.mapMonsters[id] && G.mapMonsters[id].quiet && w.story.ch > 1) delete G.mapMonsters[id];
     if (!G.mapMonsters[id]) {
+      // the opening scene in Whisperwood is quiet: only the hunters, no wild monsters
+      const quiet = id === 'forest' && w.story && w.story.ch === 1;
       G.mapMonsters[id] = G.map.spawns.filter(function (s) {
+        if (quiet) return false;
         const d = WV.MONSTERS[s[0]];
         if (d.flag && w.flags[d.flag]) return false;
         return !s[3] || s[3](w);
       }).map(function (s) { return newMonster(s[0], s[1], s[2]); });
     }
+    if (id === 'forest' && w.story && w.story.ch === 1) G.mapMonsters[id].quiet = true;
     G.monsters = G.mapMonsters[id];
     // nudge anything that spawned inside a wall onto the nearest open ground
     G.monsters.forEach(function (m) {
@@ -143,8 +153,10 @@ WV.Game = (function () {
     choice: function (title, html, opts, cb) { ui.choice(title, html, opts, cb); },
     toast: function (m) { ui.toast(m); }, refresh: refreshNpcs, spawn: spawnMonster,
     go: function (id, tx, ty) { enterMap(id, tx, ty); },
+    drawWeapon: function () { p.tool = 3; },
+    weaponName: function () { return info().weaponName; },
     zone: function (id) { return (G.map.triggers || []).find(function (z) { return z.id === id; }); },
-    addItem: function (id, n) { addItem(id, n); }, takeItem: function (id, n) { return takeItem(id, n); }, save: function () { saveGame(); }
+    addItem: function (id, n) { return addItem(id, n); }, takeItem: function (id, n) { return takeItem(id, n); }, save: function () { saveGame(); }
   };
 
   function tileAt(tx, ty) {
@@ -198,9 +210,9 @@ WV.Game = (function () {
     }
     if (hit('Escape') || hit('KeyP')) { ui.openPause(); return; }
     if (hit('F3')) G.debug = !G.debug;
-    if (hit('KeyI') || hit('Tab')) { ui.openInventory(); return; }
+    if (hit('KeyB') || hit('KeyI') || hit('Tab')) { ui.openInventory(); return; }
     if (hit('KeyM')) { ui.openWorldMap(); return; }
-    if (hit('KeyB')) { ui.openJournal(); return; }
+    if (hit('KeyN')) { ui.openJournal(); return; }
 
     // time of day
     w.minutes += dt * WV.MINUTES_PER_SECOND;
@@ -290,7 +302,36 @@ WV.Game = (function () {
     ui.toast(WV.ITEMS[s[p.seedIdx]].name);
   }
 
-  function addItem(id, n) { p.inventory[id] = (p.inventory[id] || 0) + n; }
+  // The backpack holds 10 kinds of item; key items (the dragon egg, charms) ride separately.
+  function isKey(id) { return WV.ITEMS[id] && WV.ITEMS[id].type === 'key'; }
+  function bagSize() { return p.bagSlots || WV.BAG_SLOTS; }
+  function bagUsed() { return Object.keys(p.inventory).filter(function (k) { return p.inventory[k] > 0 && !isKey(k); }).length; }
+  function canAdd(id) { return (p.inventory[id] || 0) > 0 || isKey(id) || bagUsed() < bagSize(); }
+  function addItem(id, n) {
+    if (!canAdd(id)) { bagFull(); return false; }
+    p.inventory[id] = (p.inventory[id] || 0) + n; return true;
+  }
+  function bagFull() { ui.toast('Your backpack is full (' + bagSize() + '/' + bagSize() + ' slots). Upgrade it at Rosalind\'s store.'); }
+  // put on a piece of armor from the backpack; whatever was in that slot goes back in the bag
+  function equip(id) {
+    const it = WV.ITEMS[id]; if (!it || it.type !== 'armor' || !(p.inventory[id] > 0)) return false;
+    p.gear = p.gear || {};
+    const old = p.gear[it.slot];
+    takeItem(id, 1);
+    if (old) p.inventory[old] = (p.inventory[old] || 0) + 1;
+    p.gear[it.slot] = id; clampStats(); return true;
+  }
+  function unequip(slot) {
+    p.gear = p.gear || {}; const id = p.gear[slot]; if (!id) return false;
+    if (!canAdd(id)) { bagFull(); return false; }
+    delete p.gear[slot]; addItem(id, 1); clampStats(); return true;
+  }
+  function clampStats() { const st = stats(); p.hp = Math.min(p.hp, st.maxHp); p.sp = Math.min(p.sp, st.maxSp); }
+  function upgradeBag() {
+    const up = WV.BAG_UPGRADES.find(function (u) { return u.slots > bagSize(); });
+    if (!up || p.gold < up.cost) return null;
+    p.gold -= up.cost; p.bagSlots = up.slots; return up;
+  }
   function takeItem(id, n) {
     if ((p.inventory[id] || 0) < n) return false;
     p.inventory[id] -= n; if (p.inventory[id] <= 0) delete p.inventory[id];
@@ -514,6 +555,7 @@ WV.Game = (function () {
       const t = w.farm[f.x + ',' + f.y];
       if (t && t.c && t.c.ready) {
         const crop = WV.CROPS[t.c.id];
+        if (!canAdd(t.c.id)) { bagFull(); return; }
         let n = 1; if (isRace('fairy') && Math.random() < 0.5) n++;
         addItem(t.c.id, n); gainXp(2);
         floatText((f.x + 0.5) * T, f.y * T, '+' + n + ' ' + crop.name, '#fff2a8');
@@ -527,6 +569,7 @@ WV.Game = (function () {
       const key = G.mapId + ':' + fo.id;
       if (w.flags.forage && w.flags.forage[key]) continue;
       if (Math.hypot((fo.x + 0.5) * T - fp.x, (fo.y + 0.5) * T - fp.y) < 30 || Math.hypot((fo.x + 0.5) * T - p.x, (fo.y + 0.5) * T - (p.y - 8)) < 22) {
+        if (!canAdd(fo.item)) { bagFull(); return; }
         w.flags.forage = w.flags.forage || {}; w.flags.forage[key] = 1;
         let n = 1; if (isRace('fairy') && Math.random() < 0.5) n++;
         addItem(fo.item, n);
@@ -663,7 +706,7 @@ WV.Game = (function () {
     gainXp(def.xp);
     const gold = def.gold || (def.boss ? 2000 : 2 + Math.floor(Math.random() * 8));
     p.gold += gold;
-    if (Math.random() < def.drop[1]) { addItem(def.drop[0], 1); floatText(m.x, m.y - def.r * 2 - 22, '+' + WV.ITEMS[def.drop[0]].name, '#fff2a8'); }
+    if (Math.random() < def.drop[1] && addItem(def.drop[0], 1)) { floatText(m.x, m.y - def.r * 2 - 22, '+' + WV.ITEMS[def.drop[0]].name, '#fff2a8'); }
     if (def.boss) {
       if (def.flag) w.flags[def.flag] = true;
       floatText(m.x, m.y - 80, '+' + gold + ' G', '#ffe17a');
@@ -774,7 +817,7 @@ WV.Game = (function () {
 
   function serialize() {
     const pl = {};
-    ['name', 'look', 'level', 'xp', 'gold', 'hp', 'sp', 'weaponLv', 'inventory', 'map', 'x', 'y', 'dir', 'can', 'tool', 'seedIdx'].forEach(function (k) { pl[k] = p[k]; });
+    ['name', 'look', 'level', 'xp', 'gold', 'hp', 'sp', 'weaponLv', 'bagSlots', 'gear', 'inventory', 'map', 'x', 'y', 'dir', 'can', 'tool', 'seedIdx'].forEach(function (k) { pl[k] = p[k]; });
     pl.hp = Math.max(1, Math.round(pl.hp)); pl.sp = Math.round(pl.sp);
     return { version: 3, playTime: G.data.playTime || 0, player: JSON.parse(JSON.stringify(pl)), world: JSON.parse(JSON.stringify(w)) };
   }
@@ -1219,7 +1262,7 @@ WV.Game = (function () {
     get: function () { return G ? { p: p, w: w, stats: stats(), slot: G.slot, mapId: G.mapId, monsters: G.monsters } : null; },
     save: function () { saveGame(); },
     sleep: function () { newDay('sleep'); },
-    addItem: addItem, takeItem: takeItem, info: info,
+    addItem: addItem, takeItem: takeItem, canAdd: canAdd, bagUsed: bagUsed, bagSize: bagSize, equip: equip, unequip: unequip, upgradeBag: upgradeBag, info: info,
     shippedValue: function () { return shippedValue(); },
     ship: function (id, n) { if (takeItem(id, n)) w.shipped[id] = (w.shipped[id] || 0) + n; },
     use: drink,

@@ -46,6 +46,8 @@ WV.Save = (function () {
       data.world.avraGender = data.world.avraGender || (Math.random() < 0.5 ? 'f' : 'm');
       data.version = 3;
     }
+    data.player.bagSlots = data.player.bagSlots || 10;
+    data.player.gear = data.player.gear || {};
     return data;
   }
 

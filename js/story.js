@@ -35,11 +35,11 @@ Object.assign(WV.ITEMS, {
 
 // ---------- shops (one per district) ----------
 WV.SHOPS = {
-  rosalind: { title: "Rosalind's General Store", stock: WV.SHOP_STOCK.concat(['flower_bouquet', 'honey', 'promise_charm']) },
-  mirelle:  { title: "Mirelle's Mana Stall", stock: ['silver_strings', 'magic_scroll', 'poetry_book', 'herb_tea', 'spirit_tonic'] },
-  hazel:    { title: "Hazel's Apothecary", stock: ['revival_potion', 'warm_cocoa', 'poetry_book', 'herb_tea', 'spirit_tonic'] },
-  saffi:    { title: "Saffi's Oasis Bazaar", stock: ['sushi', 'coffee', 'feather_earring', 'gold_bracelet', 'herb_tea', 'spirit_tonic'] },
-  sela:     { title: "Sela's Mountain Goods", stock: ['stone_carving', 'warm_cocoa', 'frostleaf_seed', 'herb_tea', 'spirit_tonic'] }
+  rosalind: { title: "Rosalind's General Store", stock: WV.SHOP_STOCK.concat(['flower_bouquet', 'honey', 'promise_charm', 'leather_cap', 'traveler_coat', 'work_gloves', 'trail_boots']) },
+  mirelle:  { title: "Mirelle's Mana Stall", stock: ['silver_strings', 'magic_scroll', 'poetry_book', 'herb_tea', 'spirit_tonic', 'mana_circlet', 'fairy_silk_vest'] },
+  hazel:    { title: "Hazel's Apothecary", stock: ['revival_potion', 'warm_cocoa', 'poetry_book', 'herb_tea', 'spirit_tonic', 'ghostweave_cloak', 'lantern_charm'] },
+  saffi:    { title: "Saffi's Oasis Bazaar", stock: ['sushi', 'coffee', 'feather_earring', 'gold_bracelet', 'herb_tea', 'spirit_tonic', 'desert_wraps', 'sandstride_boots', 'scarab_mail'] },
+  sela:     { title: "Sela's Mountain Goods", stock: ['stone_carving', 'warm_cocoa', 'frostleaf_seed', 'herb_tea', 'spirit_tonic', 'frost_helm', 'snowfur_boots', 'dragonscale_ring'] }
 };
 
 // ---------- monsters ----------
@@ -364,7 +364,8 @@ WV.Story = (function () {
             api.refresh();
             const z = api.zone('hunters');
             api.spawn('garr', z.x + 4, z.y + 3); api.spawn('lisk', z.x + 7, z.y + 3);
-            api.toast('Defeat the hunters! Attack with Space or J. Dash with Shift.');
+            api.drawWeapon();
+            api.toast('You draw your starter ' + api.weaponName() + '! Attack with Space or J. Dash with Shift.');
           });
         });
       });

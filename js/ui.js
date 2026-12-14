@@ -24,6 +24,7 @@ WV.UI = (function () {
       case 'forage': return '<svg viewBox="0 0 32 32"><path d="M16 28V12" stroke="#4f8a3c" stroke-width="2"/><ellipse cx="11" cy="15" rx="6" ry="3.5" fill="' + c + '" transform="rotate(-30 11 15)"/><ellipse cx="21" cy="12" rx="6" ry="3.5" fill="' + c + '" transform="rotate(30 21 12)"/></svg>';
       case 'gift': return '<svg viewBox="0 0 32 32"><rect x="6" y="13" width="20" height="14" rx="2" fill="' + c + '" stroke="rgba(0,0,0,.35)"/><rect x="5" y="9" width="22" height="5" rx="1.5" fill="' + c + '" stroke="rgba(0,0,0,.35)"/><path d="M16 9v18" stroke="#fff" stroke-width="2.5"/><path d="M16 9c-3-6-9-4-6 0M16 9c3-6 9-4 6 0" fill="none" stroke="#fff" stroke-width="2"/></svg>';
       case 'key': return '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="17" rx="9" ry="11" fill="' + c + '" stroke="rgba(0,0,0,.35)"/><path d="M10 14c4-3 8 3 12 0M10 20c4-3 8 3 12 0" fill="none" stroke="#ffd36a" stroke-width="1.8"/><ellipse cx="12.5" cy="11" rx="2.5" ry="3.5" fill="rgba(255,255,255,.45)"/></svg>';
+      case 'armor': return '<svg viewBox="0 0 32 32"><path d="M16 4l10 4v8c0 6-4 10-10 12C10 26 6 22 6 16V8z" fill="' + c + '" stroke="rgba(0,0,0,.4)" stroke-width="1.4"/><path d="M16 8v16M10 14h12" stroke="rgba(255,255,255,.45)" stroke-width="2"/></svg>';
       case 'potion': return '<svg viewBox="0 0 32 32"><path d="M13 4h6v6l5 6v9a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3v-9l5-6z" fill="#f4f1ea" stroke="#5a5f66" stroke-width="1.3"/><path d="M9 17h14v8a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2z" fill="' + c + '"/></svg>';
     }
     return '';
@@ -210,13 +211,16 @@ WV.UI = (function () {
   function openShop(shopId) {
     const g = WV.Game.get(), shop = WV.SHOPS[shopId || 'rosalind'];
     const render = function () {
-      return goldLine() + '<div class="list">' + shop.stock.map(function (id) {
+      const size = WV.Game.bagSize(), up = WV.BAG_UPGRADES.find(function (u) { return u.slots > size; });
+      const upRow = (shopId || 'rosalind') !== 'rosalind' ? '' : up ? '<div class="li up"><span class="ic">' + itemIcon('traveler_coat').replace('#5f6b3a', '#8a5a32') + '</span><div><b>Backpack upgrade: ' + up.name + '</b><small>' + size + ' → ' + up.slots + ' slots</small></div><span class="price">' + up.cost.toLocaleString() + ' G</span><button data-up="1" class="primary">Upgrade</button><span></span></div>' : '<div class="li up"><span></span><div><b>Backpack fully upgraded</b><small>' + size + ' slots</small></div><span></span><span></span><span></span></div>';
+      return goldLine() + '<div class="list">' + upRow + shop.stock.map(function (id) {
         const it = WV.ITEMS[id]; let sub = '';
         if (it.type === 'seed') {
           const c = WV.CROPS[it.crop];
           const ok = c.seasons.indexOf(g.w.season) >= 0;
           sub = c.seasons.map(function (s) { return WV.SEASONS[s]; }).join(', ') + ' · ' + c.days + ' days · sells ' + c.price + ' G' + (c.regrow ? ' · regrows' : '') + (ok ? '' : ' · <span class="warn">out of season</span>');
         } else if (it.type === 'potion') sub = it.heal ? 'Restores ' + it.heal + ' HP' + (id === 'herb_tea' ? ' (H key)' : '') : 'Restores ' + it.sp + ' SP (T key)';
+        else if (it.type === 'armor') sub = (WV.GEAR_SLOTS.find(function (s) { return s[0] === it.slot; }) || [, ''])[1] + ' armor · ' + [it.def ? '+' + it.def + ' Defense' : '', it.hp ? '+' + it.hp + ' HP' : '', it.sp ? '+' + it.sp + ' SP' : ''].filter(Boolean).join(' · ') + ' · equip from your Backpack (B)';
         else sub = esc(it.desc || 'A gift someone might love.');
         return '<div class="li"><span class="ic">' + itemIcon(id) + '</span><div><b>' + it.name + '</b><small>' + sub + '</small></div>' +
           '<span class="price">' + it.buy + ' G</span><button data-id="' + id + '" data-n="1">Buy</button><button data-id="' + id + '" data-n="5">×5</button></div>';
@@ -225,9 +229,11 @@ WV.UI = (function () {
     openModal(shop.title, render(), {
       name: 'shop', bind: function (b) {
         b.onclick = function (e) {
+          if (e.target.dataset.up) { const u = WV.Game.upgradeBag(); if (u) toast('Your backpack now holds ' + u.slots + ' slots!'); else toast('Not enough gold'); b.innerHTML = render(); return; }
           const id = e.target.dataset.id; if (!id) return;
           const n = +e.target.dataset.n, cost = WV.ITEMS[id].buy * n;
           if (gold() < cost) { toast('Not enough gold'); return; }
+          if (!WV.Game.canAdd(id)) { toast('Your backpack is full (' + WV.BAG_SLOTS + '/' + WV.BAG_SLOTS + ' slots)'); return; }
           WV.Game.get().p.gold -= cost; WV.Game.addItem(id, n);
           toast('Bought ' + n + ' ' + WV.ITEMS[id].name);
           b.innerHTML = render();
@@ -305,16 +311,49 @@ WV.UI = (function () {
     });
   }
 
+  // The Backpack (B): stats, gear slots for armor, and every item you carry.
   function openInventory() {
+    let sel = null; // selected item id in the backpack
+    const pron = { he: 'He/Him', she: 'She/Her', they: 'They/Them' };
+    const statLine = function (it) {
+      return [it.def ? '+' + it.def + ' Defense' : '', it.hp ? '+' + it.hp + ' HP' : '', it.sp ? '+' + it.sp + ' SP' : ''].filter(Boolean).join(' · ');
+    };
     const render = function () {
-      const g = WV.Game.get(), inf = WV.Game.info(), st = g.stats, pl = g.p;
-      const ids = Object.keys(pl.inventory);
-      return '<div class="inv-grid"><div class="inv-who"><canvas id="inv-face" width="150" height="190"></canvas><b>' + esc(pl.name) + '</b><span>' + inf.name + (inf.pathName ? ' · ' + inf.pathName : '') + '</span><span>' + ({ he: 'He/Him', she: 'She/Her', they: 'They/Them' }[pl.look.pronouns] || 'They/Them') + '</span>' +
-        '<table class="stats"><tr><td>Level</td><td>' + pl.level + '</td></tr><tr><td>HP</td><td>' + Math.ceil(pl.hp) + ' / ' + st.maxHp + '</td></tr><tr><td>SP</td><td>' + Math.ceil(pl.sp) + ' / ' + st.maxSp + '</td></tr><tr><td>Attack</td><td>' + st.atk + '</td></tr><tr><td>Defense</td><td>' + st.def + '</td></tr><tr><td>Weapon</td><td>' + inf.weaponName + ' +' + (pl.weaponLv - 1) + '</td></tr></table></div>' +
-        '<div><h4>Bag</h4>' + (ids.length ? '<div class="items">' + ids.map(function (id) {
-          const it = WV.ITEMS[id];
-          return '<div class="item" title="' + it.name + '"><span class="ic">' + itemIcon(id) + '</span><em>' + pl.inventory[id] + '</em><small>' + it.name + '</small>' + (it.type === 'potion' ? '<button data-use="' + id + '">Use</button>' : '') + '</div>';
-        }).join('') + '</div>' : '<p class="note">Empty</p>') +
+      const g = WV.Game.get(), inf = WV.Game.info(), st = g.stats, pl = g.p, gear = pl.gear || {};
+      const size = WV.Game.bagSize();
+      const isKey = function (id) { return WV.ITEMS[id].type === 'key'; };
+      const ids = Object.keys(pl.inventory).filter(function (id) { return !isKey(id); });
+      const keyIds = Object.keys(pl.inventory).filter(isKey);
+      if (sel && !pl.inventory[sel]) sel = null;
+      const cell = function (id) {
+        const it = WV.ITEMS[id];
+        return '<button class="item' + (sel === id ? ' sel' : '') + '" data-pick="' + id + '" title="' + esc(it.name) + '"><span class="ic">' + itemIcon(id) + '</span><em>' + pl.inventory[id] + '</em><small>' + esc(it.name) + '</small></button>';
+      };
+      const empty = []; for (let i = ids.length; i < size; i++) empty.push('<div class="item empty" aria-label="Empty slot"></div>');
+      const next = WV.BAG_UPGRADES.find(function (u) { return u.slots > size; });
+      // details of the selected item
+      let detail = '<p class="note">Select an item to see what it does.</p>';
+      if (sel) {
+        const it = WV.ITEMS[sel]; let what = it.desc || '', act = '';
+        if (it.type === 'armor') { what = (WV.GEAR_SLOTS.find(function (s) { return s[0] === it.slot; }) || [, ''])[1] + ' armor · ' + statLine(it); act = '<button class="primary" data-equip="' + sel + '">Equip</button>'; }
+        else if (it.type === 'potion') { what = it.heal ? 'Restores ' + it.heal + ' HP' : 'Restores ' + it.sp + ' SP'; act = '<button class="primary" data-use="' + sel + '">Use</button>'; }
+        else if (it.type === 'seed') what = 'Plant on tilled soil at your farm (tool 3, Q to switch).';
+        else if (it.type === 'crop') what = 'Ship it in the bin for ' + (it.price || 0) + ' G, or give it as a gift.';
+        else if (it.type === 'gift') what = what || 'Someone might love this as a gift.';
+        else if (it.type === 'forage' || it.type === 'material') what = what || 'Sells for ' + (it.price || 0) + ' G. Some people love these as gifts.';
+        detail = '<div class="idetail"><span class="ic big">' + itemIcon(sel) + '</span><div><b>' + esc(it.name) + '</b> <small>×' + pl.inventory[sel] + '</small><p>' + esc(what) + '</p></div>' + act + '</div>';
+      }
+      const gearHtml = WV.GEAR_SLOTS.map(function (s) {
+        const id = gear[s[0]], it = id && WV.ITEMS[id];
+        return '<div class="gslot' + (it ? ' on' : '') + '"><span class="gl">' + s[1] + '</span>' + (it ? '<span class="ic">' + itemIcon(id) + '</span><b>' + esc(it.name) + '</b><small>' + statLine(it) + '</small><button data-unequip="' + s[0] + '">Take off</button>' : '<span class="none">Empty</span>') + '</div>';
+      }).join('');
+      return '<div class="bp">' +
+        '<div class="inv-who"><canvas id="inv-face" width="150" height="190"></canvas><b>' + esc(pl.name) + '</b><span>' + inf.name + (inf.pathName ? ' · ' + inf.pathName : '') + '</span><span>' + (pron[pl.look.pronouns] || 'They/Them') + '</span>' +
+        '<table class="stats"><tr><td>Level</td><td>' + pl.level + '</td></tr><tr><td>XP</td><td>' + pl.xp + '</td></tr><tr><td>HP</td><td>' + Math.ceil(pl.hp) + ' / ' + st.maxHp + '</td></tr><tr><td>SP</td><td>' + Math.ceil(pl.sp) + ' / ' + st.maxSp + '</td></tr><tr><td>Attack</td><td>' + st.atk + '</td></tr><tr><td>Defense</td><td>' + st.def + (st.gearDef ? ' <small>(+' + st.gearDef + ' gear)</small>' : '') + '</td></tr><tr><td>Weapon</td><td>' + inf.weaponName + ' +' + (pl.weaponLv - 1) + '</td></tr><tr><td>Gold</td><td>' + pl.gold.toLocaleString() + ' G</td></tr></table>' +
+        '<h4>Gear</h4><div class="gear">' + gearHtml + '</div></div>' +
+        '<div class="bp-main"><h4>Backpack <small>' + ids.length + ' / ' + size + ' slots' + (next ? ' · upgrade to ' + next.slots + ' at Rosalind\'s store' : ' · fully upgraded') + '</small></h4>' +
+        '<div class="items bag">' + ids.map(cell).join('') + empty.join('') + '</div>' + detail +
+        (keyIds.length ? '<h4>Key items</h4><div class="items">' + keyIds.map(cell).join('') + '</div>' : '') +
         '<h4>Abilities</h4><ul class="abl">' + inf.abilities.map(function (a, i) { return '<li><kbd>' + 'KL'[i] + '</kbd><b>' + a.name + '</b> — ' + a.desc + ' <small>' + a.cost + ' SP</small></li>'; }).join('') +
         '<li><kbd>Shift</kbd><b>' + inf.dash + '</b> — dash through danger</li></ul>' +
         '<h4>Race traits</h4><ul class="abl">' + inf.perks.map(function (k) { return '<li>' + k + '</li>'; }).join('') + '</ul></div></div>';
@@ -323,14 +362,22 @@ WV.UI = (function () {
       const cv = $('#inv-face'); if (!cv) return;
       WV.drawCharacter(cv.getContext('2d'), WV.Game.get().p.look, 75, 182, 0.82 * 2.9, 'down', 0.4, false);
     };
-    openModal('Character & Bag', render(), {
-      name: 'inv', bind: function (b) {
+    openModal('Backpack', render(), {
+      name: 'inv', wide: true, bind: function (b) {
         draw();
-        b.onclick = function (e) { const id = e.target.dataset.use; if (!id) return; WV.Game.use(id); b.innerHTML = render(); draw(); };
+        b.onclick = function (e) {
+          const bt = e.target.closest('button'); if (!bt) return;
+          const d = bt.dataset;
+          if (d.pick) sel = sel === d.pick ? null : d.pick;
+          else if (d.use) WV.Game.use(d.use);
+          else if (d.equip) { const n = WV.ITEMS[d.equip].name; if (WV.Game.equip(d.equip)) toast('Equipped ' + n); }
+          else if (d.unequip) { const id = (WV.Game.get().p.gear || {})[d.unequip]; if (WV.Game.unequip(d.unequip)) toast('Took off ' + WV.ITEMS[id].name); }
+          else return;
+          b.innerHTML = render(); draw();
+        };
       }
     });
   }
-
   // ---------- choices ----------
   function choice(title, html, options, cb) {
     openModal(title, html + '<div class="row end wrap">' + options.map(function (o) {
@@ -515,7 +562,7 @@ WV.UI = (function () {
   const HELP = '<table class="keys">' + [
     ['W A S D / Arrows', 'Move'], ['Space or J', 'Use tool / attack'], ['1 2 3 4', 'Hoe, Watering Can, Seeds, Weapon'], ['Q', 'Switch seed type'],
     ['E', 'Talk, harvest, ship, gather, open doors'], ['K / L', 'Race abilities'], ['Shift', 'Dash (invulnerable)'], ['H / T', 'Drink Herb Tea / Spirit Tonic'],
-    ['I or Tab', 'Character & bag'], ['M', 'World map (travel between districts)'], ['B', 'Journal: story and bonds'], ['Esc', 'Menu (save, quit)']
+    ['B, I or Tab', 'Backpack: stats, gear and items'], ['M', 'World map (travel between districts)'], ['N', 'Journal: story and bonds'], ['Esc', 'Menu (save, quit)']
   ].map(function (r) { return '<tr><td><kbd>' + r[0] + '</kbd></td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>' +
     '<p><b>Farming:</b> till the field with the Hoe, plant seeds, water every day. Crops grow overnight on days they were watered (rain waters for you). Harvest with E and ship in the bin by your house.</p>' +
     '<p><b>Story:</b> explore Whisperwood, south of your farm, to begin. Each chapter you finish opens a new district on the World Map (M): Etheria, Jubily, Fierian and finally Verdant Steep.</p>' +
@@ -524,7 +571,7 @@ WV.UI = (function () {
     '<p><b>Saving:</b> sleep at home, or use Save in the Esc menu. Each of the 4 slots is saved in this browser.</p>';
 
   function openPause() {
-    openModal('Menu', '<div class="menu-col"><button class="primary" data-c="resume">Resume</button><button data-c="save">Save game (Slot ' + WV.Game.get().slot + ')</button><button data-c="inv">Character & bag</button><button data-c="map">World map</button><button data-c="journal">Journal</button><button data-c="help">How to play</button><button class="danger" data-c="quit">Quit to title</button></div>', {
+    openModal('Menu', '<div class="menu-col"><button class="primary" data-c="resume">Resume</button><button data-c="save">Save game (Slot ' + WV.Game.get().slot + ')</button><button data-c="inv">Backpack</button><button data-c="map">World map</button><button data-c="journal">Journal</button><button data-c="help">How to play</button><button class="danger" data-c="quit">Quit to title</button></div>', {
       name: 'pause', bind: function (b) {
         b.onclick = function (e) {
           const c = e.target.dataset.c;
@@ -727,7 +774,7 @@ WV.UI = (function () {
     $('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal' && modalOpen !== 'day' && modalOpen !== 'choice') closeModal(); });
     window.addEventListener('keydown', function (e) {
       if (!modalOpen) return;
-      if (e.code === 'Escape' || ((e.code === 'KeyI' || e.code === 'Tab') && modalOpen === 'inv') || (e.code === 'KeyM' && modalOpen === 'map') || (e.code === 'KeyB' && modalOpen === 'journal')) {
+      if (e.code === 'Escape' || ((e.code === 'KeyI' || e.code === 'Tab' || e.code === 'KeyB') && modalOpen === 'inv') || (e.code === 'KeyM' && modalOpen === 'map') || (e.code === 'KeyN' && modalOpen === 'journal')) {
         e.preventDefault(); if (modalOpen !== 'day' && modalOpen !== 'choice') closeModal();
       } else if ((e.code === 'Enter' || e.code === 'KeyE' || e.code === 'Space') && modalOpen === 'day') {
         e.preventDefault(); closeModal();

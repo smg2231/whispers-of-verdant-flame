@@ -133,6 +133,28 @@ Object.assign(WV.ITEMS, {
   spirit_tonic: { name: 'Spirit Tonic', type: 'potion', price: 30, buy: 90, sp: 50, color: '#7aa8ff' }
 });
 
+WV.BAG_SLOTS = 10; // starting backpack slots (each holds a stack of one item)
+// Backpack upgrades, bought at Rosalind's General Store in Ambrose Hill.
+WV.BAG_UPGRADES = [{ slots: 15, cost: 1500, name: 'Sturdy Satchel' }, { slots: 20, cost: 4000, name: 'Explorer\'s Pack' }, { slots: 30, cost: 9000, name: 'Dragonhide Rucksack' }];
+// Gear slots on the hero. Armor found or bought later in the game goes here.
+WV.GEAR_SLOTS = [['head', 'Head'], ['body', 'Body'], ['hands', 'Hands'], ['feet', 'Feet'], ['acc', 'Accessory']];
+Object.assign(WV.ITEMS, {
+  // armor: def adds Defense, hp / sp add to the maximum
+  leather_cap:     { name: 'Leather Cap',       type: 'armor', slot: 'head',  def: 2,  price: 120, buy: 400,  color: '#8a5a32' },
+  traveler_coat:   { name: 'Traveler Coat',     type: 'armor', slot: 'body',  def: 3,  price: 180, buy: 600,  color: '#5f6b3a' },
+  work_gloves:     { name: 'Work Gloves',       type: 'armor', slot: 'hands', def: 1,  price: 80,  buy: 250,  color: '#a67c52' },
+  trail_boots:     { name: 'Trail Boots',       type: 'armor', slot: 'feet',  def: 1,  price: 90,  buy: 300,  color: '#6b4426' },
+  mana_circlet:    { name: 'Mana Circlet',      type: 'armor', slot: 'head',  def: 3, sp: 20, price: 400, buy: 1200, color: '#6fd0d8' },
+  fairy_silk_vest: { name: 'Fairy Silk Vest',   type: 'armor', slot: 'body',  def: 5,  price: 500, buy: 1500, color: '#b9a2dc' },
+  ghostweave_cloak:{ name: 'Ghostweave Cloak',  type: 'armor', slot: 'body',  def: 7, sp: 15, price: 800, buy: 2400, color: '#8a8aa8' },
+  lantern_charm:   { name: 'Lantern Charm',     type: 'armor', slot: 'acc',   def: 2, hp: 25, price: 600, buy: 1800, color: '#f0a840' },
+  desert_wraps:    { name: 'Desert Wraps',      type: 'armor', slot: 'hands', def: 4,  price: 700, buy: 2000, color: '#d8b45a' },
+  sandstride_boots:{ name: 'Sandstride Boots',  type: 'armor', slot: 'feet',  def: 4,  price: 700, buy: 2000, color: '#c08a4a' },
+  scarab_mail:     { name: 'Scarab Mail',       type: 'armor', slot: 'body',  def: 10, price: 1200, buy: 3600, color: '#3a7a6a' },
+  frost_helm:      { name: 'Frost Helm',        type: 'armor', slot: 'head',  def: 7, hp: 20, price: 1300, buy: 3800, color: '#bfe0f2' },
+  snowfur_boots:   { name: 'Snowfur Boots',     type: 'armor', slot: 'feet',  def: 6,  price: 1100, buy: 3200, color: '#eef2f8' },
+  dragonscale_ring:{ name: 'Dragonscale Ring',  type: 'armor', slot: 'acc',   def: 5, hp: 40, price: 2500, buy: 7500, color: '#2f5fc8' }
+});
 WV.SHOP_STOCK = ['moonradish_seed', 'lavender_seed', 'dewberry_seed', 'sunbloom_seed', 'emberroot_seed', 'frostleaf_seed', 'herb_tea', 'spirit_tonic'];
 
 // Forge upgrades: cost to go from level n to n+1

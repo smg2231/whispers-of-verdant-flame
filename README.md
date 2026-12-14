@@ -1,22 +1,29 @@
 # Whispers of Verdant Flame
 
-A browser farming and action RPG. Create a hero, tend a farm, fight through Whisperwood and Ember Hollow, and save your journey in one of four local save slots. It runs in any modern PC browser and needs no install and no build step.
+A browser farming and action RPG. Create a hero, rescue a stolen dragon egg from two hunters, then farm, fight and travel through five districts to carry the egg home. Befriend and romance six characters, and save your journey in one of four local save slots. It runs in any modern PC browser and needs no install and no build step.
 
-**Play online (after deploying):** https://smg2231.github.io/whispers-of-verdant-flame/
+**Play online (once GitHub Pages is turned on, see below):** https://smg2231.github.io/whispers-of-verdant-flame/
+
+## Story
+
+1. **Opening (Ambrosia):** after character creation you crouch in Whisperwood and watch two hunters with a glowing Royal Blue Dragon Egg. They spot you. Defeat them (they are weak) with your starter weapon to take the egg, then flee to the town of Ambrose Hill. Old Thistle gives you the empty farm.
+2. **Etheria (Persephone Hill):** talk to Elder Pell, then drive the Hollow Wraith out of the Heart Grove.
+3. **Jubily (Hallow Town):** talk to Mayor Crane, then defeat Gourdlord Wick in the pumpkin patch.
+4. **Fierian (Oasis Village):** talk to Warden Ozan, then defeat Captain Moraine at the hunters' camp.
+5. **Verdant Steep (Ethereal Village):** beat the Frost Sentinel and place the egg on the temple altar.
+
+Each district opens on the **World Map (M)** once the chapter before it is done, like Rune Factory's story-locked regions. Travelling takes an hour of game time.
 
 ## Features
 
-- **4 save slots** stored in the browser (localStorage). Each slot shows name, race, level, date, gold and play time. You can delete a slot, overwrite it, or copy a **backup code** to move a save to another PC.
-- **Saving:** sleep at home (writes your diary and starts the next day) or use **Save** in the Esc menu.
-- **Character creator:** race, hair style and color, eye shape and color, face (mouth), skin tone, body type, height, outfit and accent colors. There is a live preview you can rotate, and custom color pickers. Your choices are drawn in-game too.
-- **4 races from the design sheets**
-  - **Human (Adventurer):** Kinetic Pulse, Channel Drive, Phantom Step dash, cheaper tools, Momentum Chain finisher.
-  - **Elf (Windborne):** spear, Wind-Boosted Shot, Verdant Growth, faster crop growth, short dash cooldown.
-  - **Fairy (Spring's Light):** Bloomfocus staff (ranged), Flower Blast, Sun Bloom heal, Glide over water, extra harvests.
-  - **Nymph (Elemental Soul):** twin daggers. *Water Path* has Tidal Dagger, Magical Irrigation, water walking and a can that never runs dry. *Fire Path* has Raging Ember, Ember Nova, cheaper forging and fire resistance.
-- **Farming:** till, plant, water and harvest 6 crops, each with its own seasons. Crops only grow on days they were watered, and rain waters them for you. Ship crops in the bin and get paid the next morning.
-- **World:** Verdant Farm, Willowmere Village (shop, forge, villagers), Whisperwood (monsters and forage), and Ember Hollow with the Cinder Treant boss.
-- **Progression:** XP and levels, weapon upgrades at the forge, a day/night cycle, seasons, and rain and snow.
+- **Romance and bonds:** Ren (Ambrosia), Siv (Etheria), Elowen (Jubily), Kieran (Verdant Steep), Fasad (Fierian) and Avra/Avar (the Royal Dragon, after the ending). The first time you talk to one you see their full profile (art, race, home, personality, appearance, loves and hates) and a short intro. After that: talk daily, give one gift a day, unlock heart events at 3, 5 and 8 hearts (the 5-heart event reveals their secret), break curses (Siv, Elowen, Kieran), and propose with a Promise Charm.
+- **Backpack (B):** your stats, five gear slots (head, body, hands, feet, accessory) and your items. It starts with **10 slots**; each slot holds a stack of one item. Key items such as the dragon egg don't take a slot. Upgrade it to 15, 20 and 30 slots at Rosalind's store in Ambrose Hill.
+- **Armor:** basic gear at Rosalind's, stronger armor in each district's shop as the story opens them. Equip it from the Backpack for extra Defense, HP or SP.
+- **4 save slots** stored in the browser (localStorage), with a **backup code** to move a save to another PC. Sleep at home or use **Save** in the Esc menu.
+- **Character creator:** race, pronouns, hair style and color, eye shape and color, face, skin tone, body type, height and outfit colors.
+- **4 races:** Human (sword), Elf (spear), Fairy (staff, flight over water) and Nymph (twin daggers, Water or Fire path), each with two abilities, a dash and race traits.
+- **Farming:** till, plant, water and harvest 6 crops with their own seasons. Ship crops in the bin and get paid the next morning.
+- **Progression:** XP and levels, weapon upgrades at the forge, a day/night cycle, seasons and weather.
 
 ## Controls
 
@@ -30,9 +37,10 @@ A browser farming and action RPG. Create a hero, tend a farm, fight through Whis
 | K / L | Race abilities |
 | Shift | Dash (brief invulnerability) |
 | H / T | Drink Herb Tea / Spirit Tonic |
-| I or Tab | Character & bag |
+| B, I or Tab | Backpack: stats, gear and items |
+| M | World map and travel |
+| N | Journal: story chapters and bonds |
 | Esc | Menu (save, quit) |
-
 ## Run it on your PC
 
 Double-click `index.html`. That's it.
@@ -63,12 +71,16 @@ Every later `git push` updates the live game.
 ```
 index.html        page, screens and HUD markup
 css/style.css     all styling
-js/data.js        races, abilities, crops, items, monsters, forge costs (tune the game here)
+js/data.js        races, abilities, crops, items, armor, backpack sizes, monsters (tune the game here)
 js/save.js        4-slot local save system, backup codes, save migration
 js/avatar.js      procedural character renderer used by the creator and the game
-js/maps.js        world maps, generated in code
+js/maps.js        farm, town, Whisperwood and Ember Hollow maps
+js/pixelmaps.js   district maps (Etheria, Jubily, Fierian, Verdant Steep) and the pixel-art map painter
+js/story.js       chapters, districts, bosses, shops, romance characters and bonds
+js/sprites.js     character sprites recolored from the Ren sheet
 js/game.js        engine: movement, farming, combat, abilities, days, rendering
-js/ui.js          title, slots, character creator, HUD, shop, bin, forge, menus
+js/ui.js          title, slots, creator, HUD, shops, backpack, world map, profiles, journal
+assets/           painted maps, character sheets, cards and the opening cutscene
 ```
 
 Quick tuning:
