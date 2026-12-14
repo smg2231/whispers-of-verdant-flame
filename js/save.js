@@ -2,7 +2,7 @@
 WV.Save = (function () {
   const SLOTS = 4;
   const KEY = function (n) { return 'wovf.save.slot' + n; };
-  const VERSION = 1;
+  const VERSION = 2;
   let memory = {}; // fallback when localStorage is blocked
 
   function rawGet(k) {
@@ -30,6 +30,15 @@ WV.Save = (function () {
     data.player.inventory = data.player.inventory || {};
     data.world.flags = data.world.flags || {};
     data.world.farm = data.world.farm || {};
+    if (data.version < 2) {
+      // v2 replaced the farm and forest with the painted maps: the old field
+      // layout no longer exists, so tilled soil is cleared and the hero wakes at home.
+      data.world.farm = {};
+      data.player.map = 'farm'; data.player.x = 18.5 * 32; data.player.y = 12.8 * 32;
+      const old = { tousled: 'shaggy', bob: 'shaggy', spiky: 'shaggy', buzz: 'shaggy' };
+      if (old[data.player.look.hairStyle]) data.player.look.hairStyle = old[data.player.look.hairStyle];
+      data.version = 2;
+    }
     return data;
   }
 

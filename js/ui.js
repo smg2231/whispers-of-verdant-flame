@@ -81,7 +81,7 @@ WV.UI = (function () {
     document.querySelectorAll('.slot-face').forEach(function (cv) {
       const d = WV.Save.load(+cv.dataset.s); const g = cv.getContext('2d');
       g.save(); g.beginPath(); g.arc(48, 48, 46, 0, 7); g.fillStyle = '#e9dcc0'; g.fill(); g.clip();
-      WV.drawCharacter(g, d.player.look, 48, 150, 3.1, 'down', 0.5, false);
+      WV.drawCharacter(g, d.player.look, 48, 172, 0.82 * 2.9, 'down', 0.5, false);
       g.restore();
     });
     $('#slot-list').onclick = function (e) {
@@ -312,7 +312,7 @@ WV.UI = (function () {
     };
     const draw = function () {
       const cv = $('#inv-face'); if (!cv) return;
-      WV.drawCharacter(cv.getContext('2d'), WV.Game.get().p.look, 75, 180, 3.2, 'down', 0.4, false);
+      WV.drawCharacter(cv.getContext('2d'), WV.Game.get().p.look, 75, 182, 0.82 * 2.9, 'down', 0.4, false);
     };
     openModal('Character & Bag', render(), {
       name: 'inv', bind: function (b) {
@@ -395,13 +395,12 @@ WV.UI = (function () {
         '<p class="note">Weapon: ' + r.weaponName + '</p>';
       $('#cr-opts').innerHTML =
         '<h4>Hair</h4>' + chips('hairStyle', WV.CUSTOM.hairStyles) + swatches('hair', WV.CUSTOM.hairColors) +
-        '<h4>Eyes</h4>' + chips('eyeShape', WV.CUSTOM.eyeShapes) + swatches('eyes', WV.CUSTOM.eyeColors) +
-        '<h4>Face</h4>' + chips('mouth', WV.CUSTOM.mouths) +
+        '<h4>Eyes</h4>' + swatches('eyes', WV.CUSTOM.eyeColors) +
         '<h4>Skin</h4>' + swatches('skin', WV.CUSTOM.skinTones) +
         '<h4>Body</h4>' + chips('body', WV.CUSTOM.bodies) +
         '<label class="slider">Height <input type="range" min="0.86" max="1.12" step="0.02" data-k="height" value="' + look.height + '"></label>' +
-        '<h4>Outfit</h4>' + swatches('outfit', WV.CUSTOM.outfitColors) +
-        '<h4>Accent</h4>' + swatches('outfit2', WV.CUSTOM.outfitColors.concat(['#e0713c', '#f2b8cf']));
+        '<h4>Shirt</h4>' + swatches('outfit', WV.CUSTOM.outfitColors) +
+        '<h4>Shorts</h4>' + swatches('outfit2', WV.CUSTOM.outfitColors.concat(['#e0713c', '#f2b8cf']));
     }
 
     function bind() {
@@ -409,7 +408,7 @@ WV.UI = (function () {
       root.addEventListener('click', function (e) {
         const b = e.target.closest('button'); if (!b) return;
         if (b.dataset.race) { look = defaults(b.dataset.race); render(); }
-        else if (b.dataset.path) { const keep = look; look = defaults('nymph', b.dataset.path); ['hairStyle', 'eyeShape', 'mouth', 'body', 'height'].forEach(function (k) { look[k] = keep[k]; }); render(); }
+        else if (b.dataset.path) { const keep = look; look = defaults('nymph', b.dataset.path); ['hairStyle', 'body', 'height'].forEach(function (k) { look[k] = keep[k]; }); render(); }
         else if (b.dataset.k) { look[b.dataset.k] = b.dataset.v; render(); }
         else if (b.dataset.rot) { const i = DIR_ORDER.indexOf(dir); dir = DIR_ORDER[(i + (+b.dataset.rot) + 4) % 4]; }
         else if (b.dataset.cr === 'random') randomize();
@@ -427,7 +426,7 @@ WV.UI = (function () {
     function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
     function randomize() {
       const C = WV.CUSTOM;
-      look.hairStyle = pick(C.hairStyles)[0]; look.eyeShape = pick(C.eyeShapes)[0]; look.mouth = pick(C.mouths)[0]; look.body = pick(C.bodies)[0];
+      look.hairStyle = pick(C.hairStyles)[0]; look.body = pick(C.bodies)[0];
       look.hair = pick(C.hairColors); look.eyes = pick(C.eyeColors); look.outfit = pick(C.outfitColors); look.outfit2 = pick(C.outfitColors);
       look.height = Math.round((0.88 + Math.random() * 0.22) * 50) / 50;
       render();
@@ -448,12 +447,13 @@ WV.UI = (function () {
       const loop = function (now) {
         const cv = $('#cr-preview'); const g = cv.getContext('2d');
         const t = (now - t0) / 1000;
+        const walking = Math.floor(t / 3) % 2 === 1; // alternate standing and walking in place
         g.clearRect(0, 0, cv.width, cv.height);
         const gr = g.createRadialGradient(cv.width / 2, cv.height * 0.55, 20, cv.width / 2, cv.height * 0.55, cv.width * 0.6);
         gr.addColorStop(0, 'rgba(160,210,120,.35)'); gr.addColorStop(1, 'rgba(160,210,120,0)');
         g.fillStyle = gr; g.fillRect(0, 0, cv.width, cv.height);
         g.fillStyle = 'rgba(63,107,58,.18)'; g.beginPath(); g.ellipse(cv.width / 2, cv.height - 46, 120, 22, 0, 0, 7); g.fill();
-        if (look) WV.drawCharacter(g, look, cv.width / 2, cv.height - 48, 6.4, dir, t, false);
+        if (look) WV.drawCharacter(g, look, cv.width / 2, cv.height - 40, 0.82 * 6, dir, t, walking);
         raf = requestAnimationFrame(loop);
       };
       raf = requestAnimationFrame(loop);
@@ -466,6 +466,7 @@ WV.UI = (function () {
   // ---------- title background ----------
   const TitleBg = (function () {
     let raf = 0; const flies = [];
+    const art = new Image(); art.src = 'assets/forest.png';
     for (let i = 0; i < 60; i++) flies.push({ x: Math.random(), y: Math.random(), s: Math.random() * 6.28, r: 1 + Math.random() * 2 });
     function start() {
       cancelAnimationFrame(raf);
@@ -480,7 +481,15 @@ WV.UI = (function () {
         const glow = g.createRadialGradient(W / 2, H * 0.62, 10, W / 2, H * 0.62, H * 0.6);
         glow.addColorStop(0, 'rgba(140,255,150,' + (0.35 + Math.sin(t * 2) * 0.05) + ')'); glow.addColorStop(1, 'rgba(140,255,150,0)');
         g.fillStyle = glow; g.fillRect(0, 0, W, H);
-        [[0.55, '#163a2a', 0.8], [0.7, '#0f2d20', 1], [0.85, '#0a2018', 1.25]].forEach(function (L, li) {
+        if (art.complete && art.naturalWidth) {
+          const sc = Math.max(W / art.naturalWidth, H / art.naturalHeight);
+          const dw = art.naturalWidth * sc, dh = art.naturalHeight * sc;
+          g.imageSmoothingEnabled = false;
+          g.drawImage(art, (W - dw) / 2 + Math.sin(t * 0.05) * 20, (H - dh) / 2, dw, dh);
+          const shadeG = g.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H * 0.5, Math.max(W, H) * 0.7);
+          shadeG.addColorStop(0, 'rgba(8,24,16,.72)'); shadeG.addColorStop(1, 'rgba(8,24,16,.35)');
+          g.fillStyle = shadeG; g.fillRect(0, 0, W, H);
+        } else [[0.55, '#163a2a', 0.8], [0.7, '#0f2d20', 1], [0.85, '#0a2018', 1.25]].forEach(function (L, li) {
           g.fillStyle = L[1];
           for (let i = -1; i < 14; i++) {
             const x = (i / 12) * W + (li * 37 % 60), h = H * (0.25 + ((i * 7 + li * 3) % 5) * 0.04) * L[2], base = H * L[0] + 60;

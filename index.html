@@ -94,9 +94,12 @@
 <script src="js/data.js"></script>
 <script src="js/save.js"></script>
 <script src="js/avatar.js"></script>
+<script src="js/sprite-data.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/painted-grids.js"></script>
 <script src="js/maps.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
-<script>WV.UI.init();</script>
+<script>WV.Sprites.onReady(function () { WV.UI.init(); });</script>
 </body>
 </html>

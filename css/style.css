@@ -87,7 +87,8 @@ h4{margin:14px 0 6px;font-size:15px;color:var(--forest)}
 /* game */
 #screen-game{background:#0b1a12;display:grid;place-items:center;overflow:hidden}
 #stage{position:relative;width:min(100vw,160vh);aspect-ratio:960/600;max-height:100vh}
-#game{width:100%;height:100%;display:block;image-rendering:auto;background:#000}
+#game,#cr-preview,.slot-face,#inv-face{image-rendering:pixelated}
+#game{width:100%;height:100%;display:block;background:#000}
 #hud{position:absolute;inset:0;pointer-events:none;font-size:14px}
 .hud-l{position:absolute;left:12px;top:12px;width:230px;background:rgba(244,236,220,.92);border:2px solid var(--bark);border-radius:12px;padding:8px 10px}
 .who{display:flex;justify-content:space-between;font-weight:800}

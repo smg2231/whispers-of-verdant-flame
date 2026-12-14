@@ -21,7 +21,7 @@ WV.RACES = {
       { id: 'pulse', name: 'Kinetic Pulse', cost: 15, cd: 3, desc: 'Shockwave that pushes back foes.' },
       { id: 'drive', name: 'Channel Drive', cost: 30, cd: 30, desc: 'Damage, speed and tools amplified for 12s.' }
     ],
-    look: { skin: '#f1c9a5', hair: '#5a3820', eyes: '#6b4426', hairStyle: 'tousled', eyeShape: 'round', mouth: 'smile', body: 'average', height: 1, outfit: '#3f6b3a', outfit2: '#7a5230' }
+    look: { skin: '#c98a5a', hair: '#6b4226', eyes: '#3f8a3c', hairStyle: 'shaggy', eyeShape: 'round', mouth: 'smile', body: 'average', height: 1, outfit: '#ece4d4', outfit2: '#5f6b3a' }
   },
   elf: {
     name: 'Elf', title: 'Windborne', tag: 'Mobility · Control · Utility',
@@ -47,7 +47,7 @@ WV.RACES = {
       { id: 'flowerblast', name: 'Flower Blast', cost: 12, cd: 2, desc: 'A burst of razor petals.' },
       { id: 'sunbloom', name: 'Sun Bloom', cost: 25, cd: 15, desc: 'Heals you over time.' }
     ],
-    look: { skin: '#fbe3d0', hair: '#f0d68c', eyes: '#8a6cc8', hairStyle: 'bob', eyeShape: 'round', mouth: 'smile', body: 'slim', height: 0.9, outfit: '#b9a2dc', outfit2: '#f2b8cf' }
+    look: { skin: '#fbe3d0', hair: '#f0d68c', eyes: '#8a6cc8', hairStyle: 'shaggy', eyeShape: 'round', mouth: 'smile', body: 'slim', height: 0.9, outfit: '#b9a2dc', outfit2: '#f2b8cf' }
   },
   nymph: {
     name: 'Nymph', title: 'Elemental Soul', tag: 'Graceful · Agile · Close Combat',
@@ -75,7 +75,7 @@ WV.RACES = {
         look: { skin: '#d9a090', hair: '#f3a6c9', eyes: '#f0a020', outfit: '#3a2422', outfit2: '#e0713c' }
       }
     },
-    look: { skin: '#b9cdea', hair: '#e9f0fb', eyes: '#3fb6e0', hairStyle: 'spiky', eyeShape: 'sharp', mouth: 'neutral', body: 'slim', height: 1, outfit: '#2f6fae', outfit2: '#d8b45a' }
+    look: { skin: '#b9cdea', hair: '#e9f0fb', eyes: '#3fb6e0', hairStyle: 'shaggy', eyeShape: 'sharp', mouth: 'neutral', body: 'slim', height: 1, outfit: '#2f6fae', outfit2: '#d8b45a' }
   }
 };
 
@@ -90,14 +90,14 @@ WV.raceInfo = function (race, path) {
 
 // ---------- Customization options ----------
 WV.CUSTOM = {
-  hairStyles: [['tousled', 'Tousled'], ['ponytail', 'Ponytail'], ['bob', 'Bob'], ['long', 'Long'], ['spiky', 'Spiky'], ['buzz', 'Short']],
+  hairStyles: [['shaggy', 'Shaggy'], ['long', 'Long'], ['ponytail', 'Ponytail']],
   eyeShapes: [['round', 'Round'], ['sharp', 'Sharp'], ['gentle', 'Gentle'], ['sleepy', 'Sleepy']],
   mouths: [['smile', 'Smile'], ['neutral', 'Calm'], ['grin', 'Grin'], ['smirk', 'Smirk']],
   bodies: [['slim', 'Slim'], ['average', 'Average'], ['sturdy', 'Sturdy']],
-  hairColors: ['#1e1a1a', '#5a3820', '#8b5a2b', '#c98b4a', '#d9c48e', '#f0d68c', '#e9f0fb', '#9aa3ad', '#c0392b', '#f3a6c9', '#8a6cc8', '#3fb6e0', '#3f8a4f'],
+  hairColors: ['#1e1a1a', '#6b4226', '#5a3820', '#8b5a2b', '#c98b4a', '#d9c48e', '#f0d68c', '#e9f0fb', '#9aa3ad', '#c0392b', '#f3a6c9', '#8a6cc8', '#3fb6e0', '#3f8a4f'],
   eyeColors: ['#6b4426', '#2f2a26', '#4f8a3c', '#3fb6e0', '#2f6fae', '#8a6cc8', '#f0a020', '#c0392b', '#9aa3ad'],
-  skinTones: ['#fbe3d0', '#f6d9bd', '#f1c9a5', '#d9a77f', '#b07a52', '#7a4e33', '#b9cdea', '#d9a090', '#c9e2c0'],
-  outfitColors: ['#3f6b3a', '#6f8f4a', '#2f6fae', '#b9a2dc', '#3a2422', '#7a5230', '#8c2f39', '#2a3f5f', '#d8b45a', '#ece4d4']
+  skinTones: ['#fbe3d0', '#f6d9bd', '#f1c9a5', '#d9a77f', '#c98a5a', '#b07a52', '#7a4e33', '#b9cdea', '#d9a090', '#c9e2c0'],
+  outfitColors: ['#ece4d4', '#5f6b3a', '#3f6b3a', '#6f8f4a', '#2f6fae', '#b9a2dc', '#3a2422', '#7a5230', '#8c2f39', '#2a3f5f', '#d8b45a', '#ece4d4']
 };
 
 // ---------- Crops ----------

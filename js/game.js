@@ -6,7 +6,7 @@ WV.newSaveData = function (name, look) {
     player: {
       name: name, look: look, level: 1, xp: 0, gold: 500, hp: null, sp: null, weaponLv: 1,
       inventory: { moonradish_seed: 12, lavender_seed: 4, herb_tea: 2 },
-      map: 'farm', x: 8.5 * T, y: 8.6 * T, dir: 'down', can: 30, tool: 0, seedIdx: 0
+      map: 'farm', x: 18.5 * T, y: 12.8 * T, dir: 'down', can: 30, tool: 0, seedIdx: 0
     },
     world: { day: 1, season: 0, year: 1, minutes: WV.DAY_START, weather: 'Sunny', farm: {}, flags: {}, shipped: {} }
   };
@@ -17,6 +17,11 @@ WV.Game = (function () {
   const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   const maps = WV.buildMaps();
   const layers = {};
+  const PAINTINGS = {};
+  Object.keys(maps).forEach(function (id) {
+    const m = maps[id];
+    if (m.painted && !PAINTINGS[m.painted]) { const img = new Image(); img.src = m.painted; PAINTINGS[m.painted] = img; }
+  });
   let canvas, ctx, ui, raf = 0, last = 0;
   let G = null, p = null, w = null;
   const keys = {}, pressed = {};
@@ -58,7 +63,7 @@ WV.Game = (function () {
   function onKey(e) {
     if (e.defaultPrevented) return; // a menu already used this key
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].indexOf(e.code) >= 0) e.preventDefault();
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'F3'].indexOf(e.code) >= 0) e.preventDefault();
     if (!keys[e.code]) pressed[e.code] = true;
     keys[e.code] = true;
   }
@@ -89,6 +94,18 @@ WV.Game = (function () {
       });
     }
     G.monsters = G.mapMonsters[id];
+    // nudge anything that spawned inside a wall onto the nearest open ground
+    G.monsters.forEach(function (m) {
+      const r = WV.MONSTERS[m.type].r * 0.6;
+      for (let step = 0; step < 12 && blocked(m, m.x, m.y, r, r); step++) {
+        let moved = false;
+        for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+          const nx = m.x + d[0] * T * (step + 1), ny = m.y + d[1] * T * (step + 1);
+          if (!blocked(m, nx, ny, r, r)) { m.x = m.sx = nx; m.y = m.sy = ny; moved = true; break; }
+        }
+        if (moved) break;
+      }
+    });
     if (!G.mapNpcs[id]) {
       G.mapNpcs[id] = G.map.npcs.map(function (n) {
         return Object.assign({}, n, { x: n.x * T, y: n.y * T, hx: n.x * T, hy: n.y * T, dir: 'down', tx: n.x * T, ty: n.y * T, waitT: 1 + Math.random() * 2, line: 0, moving: false });
@@ -100,7 +117,7 @@ WV.Game = (function () {
   }
 
   function tileAt(tx, ty) {
-    if (tx < 0 || ty < 0 || tx >= 40 || ty >= 28) return null;
+    if (tx < 0 || ty < 0 || tx >= G.map.w || ty >= G.map.h) return null;
     return G.map.grid[ty][tx];
   }
   function waterWalk() { return isRace('nymph', 'water'); }
@@ -149,6 +166,7 @@ WV.Game = (function () {
       return;
     }
     if (hit('Escape') || hit('KeyP')) { ui.openPause(); return; }
+    if (hit('F3')) G.debug = !G.debug;
     if (hit('KeyI') || hit('Tab')) { ui.openInventory(); return; }
 
     // time of day
@@ -678,7 +696,7 @@ WV.Game = (function () {
     p.sp = kind === 'sleep' ? st.maxSp : Math.ceil(st.maxSp / 2);
     p.buffs = { drive: 0, bloom: 0 }; p.cds = {}; p.dir = 'down';
     w.minutes = WV.DAY_START;
-    enterMap('farm', 8.5, 8, true);
+    enterMap('farm', maps.farm.home[0], maps.farm.home[1], true);
     saveGame();
     const lines = [];
     if (kind === 'late') lines.push('You stayed up too late and collapsed from exhaustion...');
@@ -719,8 +737,15 @@ WV.Game = (function () {
   // ---------------- rendering ----------------
   function buildLayer(id) {
     const m = maps[id];
-    const c = document.createElement('canvas'); c.width = 40 * T; c.height = 28 * T;
+    const c = document.createElement('canvas'); c.width = m.w * T; c.height = m.h * T;
     const g = c.getContext('2d');
+    if (m.painted) {
+      const img = PAINTINGS[m.painted];
+      if (!img || !img.complete || !img.naturalWidth) return null;
+      g.imageSmoothingEnabled = false;
+      g.drawImage(img, 0, 0, c.width, c.height);
+      return c;
+    }
     const rnd = WV.rng(id.length * 977);
     for (let y = 0; y < 28; y++) for (let x = 0; x < 40; x++) drawTile(g, m, m.grid[y][x], x, y, rnd);
     for (let y = 0; y < 28; y++) for (let x = 0; x < 40; x++) if (m.grid[y][x] === 'T') drawTree(g, x, y, rnd, id);
@@ -824,18 +849,21 @@ WV.Game = (function () {
   function render() {
     if (!layers[G.mapId]) layers[G.mapId] = buildLayer(G.mapId);
     const cam = G.cam;
-    cam.x = Math.max(0, Math.min(40 * T - VW, p.x - VW / 2));
-    cam.y = Math.max(0, Math.min(28 * T - VH, p.y - 20 - VH / 2));
+    cam.x = Math.max(0, Math.min(G.map.w * T - VW, p.x - VW / 2));
+    cam.y = Math.max(0, Math.min(G.map.h * T - VH, p.y - 20 - VH / 2));
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, VW, VH);
     ctx.save();
     let sx = 0, sy = 0;
     if (G.shake > 0) { sx = (Math.random() - 0.5) * 6; sy = (Math.random() - 0.5) * 6; }
     ctx.translate(Math.round(-cam.x + sx), Math.round(-cam.y + sy));
-    ctx.drawImage(layers[G.mapId], 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    if (layers[G.mapId]) ctx.drawImage(layers[G.mapId], 0, 0);
+    else { ctx.fillStyle = '#5f8f4a'; ctx.fillRect(0, 0, G.map.w * T, G.map.h * T); }
+    if (G.debug) drawDebug();
     // animated water sparkle
     if (G.mapId === 'farm') drawFarm();
-    G.map.objects.forEach(function (o) { if (o.type === 'bin') drawBin(o.x * T, o.y * T); });
+    G.map.objects.forEach(function (o) { if (o.type === 'bin') drawBin(o.x * T, o.y * T, o.painted); });
     drawForage();
 
     const ents = [];
@@ -885,6 +913,17 @@ WV.Game = (function () {
     }
   }
 
+  // F3: show what the game thinks is solid, water, field, bridge and exits
+  function drawDebug() {
+    const colors = { T: 'rgba(255,40,40,.35)', R: 'rgba(160,160,160,.45)', H: 'rgba(255,40,40,.35)', W: 'rgba(40,90,255,.35)', V: 'rgba(255,120,0,.4)', F: 'rgba(255,230,0,.3)', B: 'rgba(160,90,30,.4)', X: 'rgba(255,0,255,.5)' };
+    for (let y = 0; y < G.map.h; y++) for (let x = 0; x < G.map.w; x++) {
+      const c = colors[G.map.grid[y][x]]; if (!c) continue;
+      ctx.fillStyle = c; ctx.fillRect(x * T, y * T, T, T);
+    }
+    ctx.strokeStyle = '#ff00ff'; ctx.lineWidth = 3;
+    G.map.exits.forEach(function (e) { ctx.strokeRect(e.x * T, e.y * T, e.w * T, e.h * T); });
+  }
+
   function drawFarm() {
     for (const k in w.farm) {
       const t = w.farm[k]; const xy = k.split(','); const px = +xy[0] * T, py = +xy[1] * T;
@@ -917,7 +956,11 @@ WV.Game = (function () {
     }
   }
 
-  function drawBin(x, y) {
+  function drawBin(x, y, painted) {
+    if (painted) {
+      if (Object.keys(w.shipped).length) { ctx.fillStyle = '#7dff8a'; ctx.beginPath(); ctx.arc(x + 26, y + 2, 4, 0, 7); ctx.fill(); }
+      return;
+    }
     ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(x + 2, y + 24, 30, 6);
     ctx.fillStyle = '#8a5a30'; ctx.fillRect(x + 2, y + 8, 28, 20);
     ctx.fillStyle = '#6a4220'; ctx.fillRect(x, y + 4, 32, 7);
@@ -945,7 +988,7 @@ WV.Game = (function () {
   function drawPlayer() {
     G.ghosts.forEach(function (gh) {
       ctx.save(); ctx.globalAlpha = gh.life / 0.3 * 0.4;
-      WV.drawCharacter(ctx, p.look, gh.x, gh.y, 0.82, gh.dir, G.t, true);
+      WV.drawCharacter(ctx, p.look, gh.x, gh.y, 0.98, gh.dir, G.t, true);
       ctx.restore();
     });
     if (p.buffs.drive > 0) {
@@ -955,7 +998,7 @@ WV.Game = (function () {
     }
     ctx.save();
     if (p.inv > 0 && p.dashT <= 0 && Math.floor(G.t * 20) % 2) ctx.globalAlpha = 0.45;
-    WV.drawCharacter(ctx, p.look, p.x, p.y, 0.82, p.dir, G.t, p.moving, { attack: p.attackT > 0 || p.actT > 0 });
+    WV.drawCharacter(ctx, p.look, p.x, p.y, 0.98, p.dir, G.t, p.moving, { attack: p.attackT > 0 || p.actT > 0 });
     ctx.restore();
     if (p.actT > 0) drawToolAction();
   }
@@ -971,12 +1014,12 @@ WV.Game = (function () {
   }
 
   function drawNpc(n) {
-    WV.drawCharacter(ctx, n.look, n.x, n.y, 0.82, n.dir, G.t + n.hx, n.moving);
+    WV.drawCharacter(ctx, n.look, n.x, n.y, 0.98, n.dir, G.t + n.hx, n.moving);
     if (Math.hypot(n.x - p.x, n.y - p.y) < 70) {
       ctx.font = '700 12px Nunito, sans-serif'; ctx.textAlign = 'center';
       const tw = ctx.measureText(n.name).width + 12;
-      ctx.fillStyle = 'rgba(244,236,220,.92)'; ctx.fillRect(n.x - tw / 2, n.y - 62, tw, 17);
-      ctx.fillStyle = '#3a2a1e'; ctx.fillText(n.name, n.x, n.y - 49);
+      ctx.fillStyle = 'rgba(244,236,220,.92)'; ctx.fillRect(n.x - tw / 2, n.y - 80, tw, 17);
+      ctx.fillStyle = '#3a2a1e'; ctx.fillText(n.name, n.x, n.y - 67);
     }
   }
 
