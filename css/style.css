@@ -86,7 +86,7 @@ h4{margin:14px 0 6px;font-size:15px;color:var(--forest)}
 
 /* game */
 #screen-game{background:#0b1a12;display:grid;place-items:center;overflow:hidden}
-#stage{position:relative;width:min(100vw,160vh);aspect-ratio:960/600;max-height:100vh}
+#stage{position:relative;width:100vw;height:100vh;height:100dvh}
 #game,#cr-preview,.slot-face,#inv-face{image-rendering:pixelated}
 #game{width:100%;height:100%;display:block;background:#000}
 #hud{position:absolute;inset:0;pointer-events:none;font-size:14px}
@@ -222,3 +222,28 @@ button.item.sel{border:2px solid var(--gold);box-shadow:0 0 0 2px var(--gold)}
 .idetail p{margin:2px 0 0;font-size:14px}
 .li.up{background:#fff3cf;border-color:var(--gold)}
 @media(max-width:760px){.bp{grid-template-columns:1fr}.items.bag{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* the game fills the window; keep the HUD compact on small screens */
+.pf-actions{margin-top:10px;padding-top:10px;border-top:2px dashed var(--parch-d)}
+.pf-actions .row{gap:8px}.pf-actions .row button{flex:1 1 120px}
+.pf-actions .menu-col{margin-top:8px}
+@media(max-width:640px){
+  #hud{font-size:12px}
+  .hud-l{width:150px;padding:6px 8px;left:8px;top:8px}
+  .bar{height:13px}.bar span{font-size:10px;line-height:13px}
+  .hud-r{right:8px;top:8px;padding:5px 8px;font-size:12px}
+  #h-date{font-size:13px}
+  #h-quest{display:block;top:auto;bottom:160px;right:8px;left:8px;max-width:none;font-size:11.5px;text-align:center}
+  #hotbar{bottom:8px;gap:4px}
+  .hs{width:44px;height:44px}.hs .ic svg{width:28px;height:28px}
+  #hs-label{bottom:56px;font-size:12px}
+  #abil{left:50%;transform:translateX(-50%);bottom:90px;gap:4px}
+  .ab{width:112px;padding:4px 6px 4px 30px}
+  #dialog{bottom:auto;top:50%;transform:translate(-50%,-50%);width:94%}
+  #dialog.has-face{padding-left:90px}
+  #dialog .face{width:68px;height:68px}
+  #dialog p{font-size:14.5px}
+  .panel{max-height:94vh}
+  .panel .body{padding:10px 12px 14px}
+  .pf-art{min-height:220px;max-height:46vh}
+}

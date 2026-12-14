@@ -14,7 +14,21 @@ WV.newSaveData = function (name, look) {
 };
 
 WV.Game = (function () {
-  const T = WV.TILE, VW = 960, VH = 600;
+  const T = WV.TILE;
+  const CHAR = 1.3; // drawn size of the hero and characters (1 = original sprite size)
+  // The view fills the window. VW x VH is how much of the world is visible (in world pixels);
+  // ZOOM scales it to the screen so roughly 22 x 14 tiles show on a wide screen, fewer on a narrow one.
+  let VW = 960, VH = 600, ZOOM = 1, DPR = 1;
+  function fitView() {
+    if (!canvas) return;
+    const r = canvas.parentElement.getBoundingClientRect();
+    const cw = Math.max(200, r.width), ch = Math.max(200, r.height);
+    fitView.w = r.width; fitView.h = r.height;
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    ZOOM = Math.max(0.8, Math.min(3, Math.max(cw / (T * 22), ch / (T * 14))));
+    canvas.width = Math.round(cw * DPR); canvas.height = Math.round(ch * DPR);
+    VW = cw / ZOOM; VH = ch / ZOOM;
+  }
   const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   const maps = WV.buildMaps();
   const layers = {};
@@ -30,6 +44,7 @@ WV.Game = (function () {
   // ---------------- setup ----------------
   function start(cv, uiRef, data, slot) {
     canvas = cv; ctx = cv.getContext('2d'); ui = uiRef;
+    fitView(); window.addEventListener('resize', fitView);
     w = data.world;
     p = Object.assign({}, data.player);
     const st = stats();
@@ -57,6 +72,7 @@ WV.Game = (function () {
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('blur', clearKeys);
+    window.removeEventListener('resize', fitView);
     G = null;
   }
 
@@ -953,16 +969,23 @@ WV.Game = (function () {
   }
 
   function render() {
+    // refit when the window or the stage changes size (also covers the first frames after the screen appears)
+    const pr = canvas.parentElement; if (pr.clientWidth !== Math.round(fitView.w) || pr.clientHeight !== Math.round(fitView.h)) fitView();
     if (!layers[G.mapId]) { const l = buildLayer(G.mapId); if (l) layers[G.mapId] = l; }
     const cam = G.cam;
     cam.x = Math.max(0, Math.min(G.map.w * T - VW, p.x - VW / 2));
     cam.y = Math.max(0, Math.min(G.map.h * T - VH, p.y - 20 - VH / 2));
+    const k = ZOOM * DPR;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, VW, VH);
+    ctx.fillStyle = '#0b1a12'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    // small maps: centre them instead of pinning them to the corner
+    if (G.map.w * T < VW) cam.x = (G.map.w * T - VW) / 2;
+    if (G.map.h * T < VH) cam.y = (G.map.h * T - VH) / 2;
     ctx.save();
     let sx = 0, sy = 0;
     if (G.shake > 0) { sx = (Math.random() - 0.5) * 6; sy = (Math.random() - 0.5) * 6; }
-    ctx.translate(Math.round(-cam.x + sx), Math.round(-cam.y + sy));
+    ctx.translate(Math.round((-cam.x + sx) * k) / k, Math.round((-cam.y + sy) * k) / k);
     ctx.imageSmoothingEnabled = false;
     if (layers[G.mapId]) ctx.drawImage(layers[G.mapId], 0, 0);
     else { ctx.fillStyle = '#5f8f4a'; ctx.fillRect(0, 0, G.map.w * T, G.map.h * T); }
@@ -995,9 +1018,10 @@ WV.Game = (function () {
     // boss bar
     const boss = G.monsters.find(function (m) { return WV.MONSTERS[m.type].boss && Math.hypot(m.x - p.x, m.y - p.y) < 13 * T; });
     if (boss) {
-      ctx.fillStyle = 'rgba(20,10,8,.75)'; ctx.fillRect(VW / 2 - 210, 70, 420, 26);
-      ctx.fillStyle = '#ff6a2a'; ctx.fillRect(VW / 2 - 206, 74, 412 * Math.max(0, boss.hp / boss.maxHp), 18);
-      ctx.fillStyle = '#fff'; ctx.font = '700 13px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(WV.MONSTERS[boss.type].name, VW / 2, 88);
+      const bw = Math.min(420, VW - 40), bx = VW / 2 - bw / 2, by = VH > VW ? 120 : 70;
+      ctx.fillStyle = 'rgba(20,10,8,.75)'; ctx.fillRect(bx, by, bw, 26);
+      ctx.fillStyle = '#ff6a2a'; ctx.fillRect(bx + 4, by + 4, (bw - 8) * Math.max(0, boss.hp / boss.maxHp), 18);
+      ctx.fillStyle = '#fff'; ctx.font = '700 13px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(WV.MONSTERS[boss.type].name, VW / 2, by + 18);
     }
 
     // lighting & weather
@@ -1095,7 +1119,7 @@ WV.Game = (function () {
   function drawPlayer() {
     G.ghosts.forEach(function (gh) {
       ctx.save(); ctx.globalAlpha = gh.life / 0.3 * 0.4;
-      WV.drawCharacter(ctx, p.look, gh.x, gh.y, 0.98, gh.dir, G.t, true);
+      WV.drawCharacter(ctx, p.look, gh.x, gh.y, CHAR, gh.dir, G.t, true);
       ctx.restore();
     });
     if (p.buffs.drive > 0) {
@@ -1105,7 +1129,7 @@ WV.Game = (function () {
     }
     ctx.save();
     if (p.inv > 0 && p.dashT <= 0 && Math.floor(G.t * 20) % 2) ctx.globalAlpha = 0.45;
-    WV.drawCharacter(ctx, p.look, p.x, p.y, 0.98, p.dir, G.t, p.moving, { attack: p.attackT > 0 || p.actT > 0 });
+    WV.drawCharacter(ctx, p.look, p.x, p.y, CHAR, p.dir, G.t, p.moving, { attack: p.attackT > 0 || p.actT > 0 });
     ctx.restore();
     if (p.actT > 0) drawToolAction();
   }
@@ -1147,15 +1171,15 @@ WV.Game = (function () {
 
   function drawNpc(n) {
     if (n.romance === 'kieran' && isNight() && !WV.Bonds.rec(w, 'kieran').cured) return drawHound(n);
-    WV.drawCharacter(ctx, n.look, n.x, n.y, 0.98, n.dir, G.t + n.hx, n.moving);
+    WV.drawCharacter(ctx, n.look, n.x, n.y, CHAR, n.dir, G.t + n.hx, n.moving);
     if (n.romance && !WV.Bonds.rec(w, n.romance).met && Math.floor(G.t * 2) % 2) {
-      ctx.fillStyle = '#ffd36a'; ctx.font = '800 18px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', n.x, n.y - 86);
+      ctx.fillStyle = '#ffd36a'; ctx.font = '800 18px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', n.x, n.y - 108);
     }
     if (Math.hypot(n.x - p.x, n.y - p.y) < 70) {
       ctx.font = '700 12px Nunito, sans-serif'; ctx.textAlign = 'center';
       const tw = ctx.measureText(n.name).width + 12;
-      ctx.fillStyle = 'rgba(244,236,220,.92)'; ctx.fillRect(n.x - tw / 2, n.y - 80, tw, 17);
-      ctx.fillStyle = '#3a2a1e'; ctx.fillText(n.name, n.x, n.y - 67);
+      ctx.fillStyle = 'rgba(244,236,220,.92)'; ctx.fillRect(n.x - tw / 2, n.y - 100, tw, 17);
+      ctx.fillStyle = '#3a2a1e'; ctx.fillText(n.name, n.x, n.y - 87);
     }
   }
 
@@ -1179,7 +1203,7 @@ WV.Game = (function () {
     const flip = (m.face || 0) < 0 ? -1 : 1;
     const shape = def.shape, P = def.pal || [];
     if (shape === 'human') {
-      const sc = 0.98 * (def.scale || 1);
+      const sc = CHAR * (def.scale || 1);
       WV.drawCharacter(ctx, def.look, x, y, sc, m.dir || 'down', t, m.moving);
       if (m.hurt > 0) { ctx.globalAlpha = 0.35; ctx.fillStyle = '#fff'; ctx.fillRect(x - 14 * sc, y - 54 * sc, 28 * sc, 54 * sc); ctx.globalAlpha = 1; }
     } else if (shape === 'slime') {

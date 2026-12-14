@@ -436,6 +436,21 @@ WV.UI = (function () {
   }
   function itemList(ids) { return ids.map(function (i) { return WV.ITEMS[i] ? WV.ITEMS[i].name : i; }).join(', '); }
 
+  // Full profile card: art + walking sprite on the left, details on the right, then ctions.
+  function profileHtml(id, actions) {
+    const w = WV.Game.get().w, C = WV.ROMANCE[id], r = WV.Bonds.rec(w, id);
+    const name = WV.Bonds.nameOf(id, w), pic = C.art || portraitFor(id, w);
+    const secret = r.secret ? esc(C.secret) : '<span class="lockline">Hidden. Grow closer to learn it.</span>';
+    return '<div class="profile" style="--pc:' + C.bg + '">' +
+      '<div class="pf-art">' + (pic ? '<img src="' + pic + '" alt="Profile art of ' + esc(name) + '">' : '') + '<canvas width="140" height="150" class="pf-sprite"></canvas></div>' +
+      '<div class="pf-info"><h2>' + esc(name) + ' <small>' + WV.Bonds.pronounsOf(id, w) + '</small></h2>' +
+      '<p class="vibe">' + esc(C.vibe) + '</p>' + hearts(WV.Bonds.hearts(r)) +
+      '<dl><dt>Race</dt><dd>' + esc(C.race) + '</dd><dt>Home</dt><dd>' + esc(C.district + ' · ' + C.where) + '</dd><dt>Found at</dt><dd>' + esc(C.location) + '</dd>' +
+      '<dt>Personality</dt><dd>' + esc(C.personality) + '</dd><dt>Appearance</dt><dd>' + esc(C.appearance) + '</dd>' +
+      '<dt>Loves</dt><dd>' + esc(itemList(C.loves)) + '</dd>' + (C.hates.length ? '<dt>Hates</dt><dd>' + esc(itemList(C.hates)) + '</dd>' : '') +
+      '<dt>Secret</dt><dd>' + secret + '</dd></dl>' + (actions || '') + '</div></div>';
+  }
+
   function openProfile(id, first, onDone) {
     const g = WV.Game.get(), w = g.w, C = WV.ROMANCE[id], r = WV.Bonds.rec(w, id);
     const name = WV.Bonds.nameOf(id, w), pic = C.art || portraitFor(id, w);
@@ -462,7 +477,7 @@ WV.UI = (function () {
     if (!r.met) {
       r.met = true;
       openProfile(id, true, function () {
-        WV.Game.dialog(name, C.intro, function () { toast(name + ' added to your Bonds journal (B)'); WV.Game.refreshNpcs(); });
+        WV.Game.dialog(name, C.intro, function () { toast(name + ' added to your Bonds journal (N)'); WV.Game.refreshNpcs(); });
       });
       return;
     }
@@ -487,14 +502,12 @@ WV.UI = (function () {
       }
       if (r.partner) extra += '<p class="good">' + esc(name) + ' is your partner and lives on your farm.</p>';
       else if (h >= 8 && !partnerTaken) extra += '<button data-c="propose"' + ((g.p.inventory.promise_charm || 0) > 0 ? '' : ' disabled') + '>Offer a Promise Charm' + ((g.p.inventory.promise_charm || 0) > 0 ? '' : ' <small>(buy one at Rosalind\'s)</small>') + '</button>';
-      return '<div class="bond" style="--pc:' + C.bg + '">' + (pic ? '<img src="' + pic + '" alt="Portrait of ' + esc(name) + '">' : '<canvas width="120" height="140" class="pf-sprite"></canvas>') +
-        '<div><h3>' + esc(name) + ' <small>' + WV.Bonds.pronounsOf(id, w) + '</small></h3>' + hearts(h) +
-        '<p class="note">' + (r.talk === today ? 'You talked today.' : 'You haven\'t talked today.') + ' ' + (r.gift === today ? 'You gave a gift today.' : 'One gift per day.') + '</p>' +
-        '<div class="menu-col"><button class="primary" data-c="talk">Talk</button><button data-c="gift"' + (r.gift === today ? ' disabled' : '') + '>Give a gift</button><button data-c="profile">View profile</button>' + extra + '</div></div></div>';
+      return profileHtml(id, '<div class="pf-actions"><p class="note">' + (r.talk === today ? 'You talked today.' : 'You haven\'t talked today.') + ' ' + (r.gift === today ? 'You gave a gift today.' : 'One gift per day.') + '</p>' +
+        '<div class="row wrap"><button class="primary" data-c="talk">Talk</button><button data-c="gift"' + (r.gift === today ? ' disabled' : '') + '>Give a gift</button></div>' + (extra ? '<div class="menu-col">' + extra + '</div>' : '') + '</div>');
     };
     openModal(name, render(), {
-      name: 'bond', bind: function (b) {
-        const cv = $('.pf-sprite', b); if (cv) animateSprite(cv, WV.Bonds.lookOf(id, w), 1.9);
+      name: 'bond', wide: true, bind: function (b) {
+        const cv = $('.pf-sprite', b); if (cv) animateSprite(cv, WV.Bonds.lookOf(id, w), 2.2);
         b.onclick = function (e) {
           const bt = e.target.closest('button'); if (!bt || bt.disabled) return;
           const c = bt.dataset.c;
