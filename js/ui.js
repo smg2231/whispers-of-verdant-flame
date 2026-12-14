@@ -22,6 +22,8 @@ WV.UI = (function () {
       case 'crop': return '<svg viewBox="0 0 32 32"><circle cx="16" cy="19" r="9" fill="' + c + '" stroke="rgba(0,0,0,.3)"/><path d="M16 10c-3-5-8-4-8-4s2 5 8 4c2-5 7-5 7-5s-2 5-7 5" fill="#5f9a3a"/></svg>';
       case 'material': return '<svg viewBox="0 0 32 32"><path d="M16 4l9 9-9 15-9-15z" fill="' + c + '" stroke="rgba(0,0,0,.35)"/><path d="M16 4l-4 9h8z" fill="rgba(255,255,255,.35)"/></svg>';
       case 'forage': return '<svg viewBox="0 0 32 32"><path d="M16 28V12" stroke="#4f8a3c" stroke-width="2"/><ellipse cx="11" cy="15" rx="6" ry="3.5" fill="' + c + '" transform="rotate(-30 11 15)"/><ellipse cx="21" cy="12" rx="6" ry="3.5" fill="' + c + '" transform="rotate(30 21 12)"/></svg>';
+      case 'gift': return '<svg viewBox="0 0 32 32"><rect x="6" y="13" width="20" height="14" rx="2" fill="' + c + '" stroke="rgba(0,0,0,.35)"/><rect x="5" y="9" width="22" height="5" rx="1.5" fill="' + c + '" stroke="rgba(0,0,0,.35)"/><path d="M16 9v18" stroke="#fff" stroke-width="2.5"/><path d="M16 9c-3-6-9-4-6 0M16 9c3-6 9-4 6 0" fill="none" stroke="#fff" stroke-width="2"/></svg>';
+      case 'key': return '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="17" rx="9" ry="11" fill="' + c + '" stroke="rgba(0,0,0,.35)"/><path d="M10 14c4-3 8 3 12 0M10 20c4-3 8 3 12 0" fill="none" stroke="#ffd36a" stroke-width="1.8"/><ellipse cx="12.5" cy="11" rx="2.5" ry="3.5" fill="rgba(255,255,255,.45)"/></svg>';
       case 'potion': return '<svg viewBox="0 0 32 32"><path d="M13 4h6v6l5 6v9a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3v-9l5-6z" fill="#f4f1ea" stroke="#5a5f66" stroke-width="1.3"/><path d="M9 17h14v8a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2z" fill="' + c + '"/></svg>';
     }
     return '';
@@ -41,6 +43,7 @@ WV.UI = (function () {
     $('#modal h3').textContent = title;
     $('#modal .body').innerHTML = html;
     $('#modal').classList.remove('hidden');
+    $('#modal .panel').classList.toggle('wide', !!opts.wide);
     $('#modal .x').style.display = opts.noClose ? 'none' : '';
     modalOpen = opts.name || title; modalClose = opts.onClose || null;
     WV.Game.setMenu(modalOpen);
@@ -149,6 +152,7 @@ WV.UI = (function () {
     $('#h-time').textContent = ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM') + ' · ' + s.weather;
     $('#h-gold').textContent = s.gold.toLocaleString() + ' G';
     $('#h-map').textContent = s.mapName;
+    $('#h-quest').innerHTML = '<b>Ch. ' + Math.min(s.chapter, 6) + '</b> ' + esc(s.quest);
     const slots = document.querySelectorAll('#hotbar .hs');
     slots.forEach(function (el, i) { el.classList.toggle('on', i === s.tool); });
     $('#hs-can').textContent = s.can < 0 ? '∞' : s.can;
@@ -192,28 +196,33 @@ WV.UI = (function () {
     const d = $('#dialog');
     if (!name && !text) { d.classList.add('hidden'); return; }
     d.classList.remove('hidden');
-    d.innerHTML = (name ? '<b>' + esc(name) + '</b>' : '') + '<p>' + esc(text) + '</p><span class="next">E ▸</span>';
+    let face = '';
+    if (name) for (const id in WV.ROMANCE) { const g = WV.Game.get(); if (g && WV.Bonds.nameOf(id, g.w) === name && WV.ROMANCE[id].card && !(id === 'avra' && g.w.avraGender === 'm')) face = '<img class="face" src="' + WV.ROMANCE[id].card + '" alt="">'; }
+    if (name && name.indexOf('Hunter') === 0) face = '<img class="face ' + (name === 'Hunter Lisk' ? 'hunter2' : 'hunter') + '" src="assets/cutscene_hunters.jpg" alt="">';
+    d.classList.toggle('has-face', !!face);
+    d.innerHTML = face + (name ? '<b>' + esc(name) + '</b>' : '') + '<p>' + esc(text) + '</p><span class="next">E ▸</span>';
   }
 
   // ---------- in-game panels ----------
   function gold() { return WV.Game.get().p.gold; }
   function goldLine() { return '<div class="goldline">Gold: <b>' + gold().toLocaleString() + ' G</b></div>'; }
 
-  function openShop() {
-    const g = WV.Game.get();
+  function openShop(shopId) {
+    const g = WV.Game.get(), shop = WV.SHOPS[shopId || 'rosalind'];
     const render = function () {
-      return goldLine() + '<div class="list">' + WV.SHOP_STOCK.map(function (id) {
+      return goldLine() + '<div class="list">' + shop.stock.map(function (id) {
         const it = WV.ITEMS[id]; let sub = '';
         if (it.type === 'seed') {
           const c = WV.CROPS[it.crop];
           const ok = c.seasons.indexOf(g.w.season) >= 0;
           sub = c.seasons.map(function (s) { return WV.SEASONS[s]; }).join(', ') + ' · ' + c.days + ' days · sells ' + c.price + ' G' + (c.regrow ? ' · regrows' : '') + (ok ? '' : ' · <span class="warn">out of season</span>');
-        } else sub = it.heal ? 'Restores ' + it.heal + ' HP (H key)' : 'Restores ' + it.sp + ' SP (T key)';
+        } else if (it.type === 'potion') sub = it.heal ? 'Restores ' + it.heal + ' HP' + (id === 'herb_tea' ? ' (H key)' : '') : 'Restores ' + it.sp + ' SP (T key)';
+        else sub = esc(it.desc || 'A gift someone might love.');
         return '<div class="li"><span class="ic">' + itemIcon(id) + '</span><div><b>' + it.name + '</b><small>' + sub + '</small></div>' +
           '<span class="price">' + it.buy + ' G</span><button data-id="' + id + '" data-n="1">Buy</button><button data-id="' + id + '" data-n="5">×5</button></div>';
       }).join('') + '</div>';
     };
-    openModal("Rosalind's General Store", render(), {
+    openModal(shop.title, render(), {
       name: 'shop', bind: function (b) {
         b.onclick = function (e) {
           const id = e.target.dataset.id; if (!id) return;
@@ -230,7 +239,7 @@ WV.UI = (function () {
   function openBin() {
     const render = function () {
       const g = WV.Game.get();
-      const ids = Object.keys(g.p.inventory).filter(function (id) { const t = WV.ITEMS[id].type; return t === 'crop' || t === 'material' || t === 'forage'; });
+      const ids = Object.keys(g.p.inventory).filter(function (id) { const t = WV.ITEMS[id].type; return t === 'crop' || t === 'material' || t === 'forage' || t === 'gift'; });
       return '<p>Shipped today: <b>' + WV.Game.shippedValue().toLocaleString() + ' G</b> — paid when you wake up tomorrow.</p>' +
         (ids.length ? '<div class="list">' + ids.map(function (id) {
           const it = WV.ITEMS[id], n = g.p.inventory[id];
@@ -300,7 +309,7 @@ WV.UI = (function () {
     const render = function () {
       const g = WV.Game.get(), inf = WV.Game.info(), st = g.stats, pl = g.p;
       const ids = Object.keys(pl.inventory);
-      return '<div class="inv-grid"><div class="inv-who"><canvas id="inv-face" width="150" height="190"></canvas><b>' + esc(pl.name) + '</b><span>' + inf.name + (inf.pathName ? ' · ' + inf.pathName : '') + '</span>' +
+      return '<div class="inv-grid"><div class="inv-who"><canvas id="inv-face" width="150" height="190"></canvas><b>' + esc(pl.name) + '</b><span>' + inf.name + (inf.pathName ? ' · ' + inf.pathName : '') + '</span><span>' + ({ he: 'He/Him', she: 'She/Her', they: 'They/Them' }[pl.look.pronouns] || 'They/Them') + '</span>' +
         '<table class="stats"><tr><td>Level</td><td>' + pl.level + '</td></tr><tr><td>HP</td><td>' + Math.ceil(pl.hp) + ' / ' + st.maxHp + '</td></tr><tr><td>SP</td><td>' + Math.ceil(pl.sp) + ' / ' + st.maxSp + '</td></tr><tr><td>Attack</td><td>' + st.atk + '</td></tr><tr><td>Defense</td><td>' + st.def + '</td></tr><tr><td>Weapon</td><td>' + inf.weaponName + ' +' + (pl.weaponLv - 1) + '</td></tr></table></div>' +
         '<div><h4>Bag</h4>' + (ids.length ? '<div class="items">' + ids.map(function (id) {
           const it = WV.ITEMS[id];
@@ -322,23 +331,208 @@ WV.UI = (function () {
     });
   }
 
+  // ---------- choices ----------
+  function choice(title, html, options, cb) {
+    openModal(title, html + '<div class="row end wrap">' + options.map(function (o) {
+      return '<button data-v="' + o.value + '" class="' + (o.primary ? 'primary' : o.danger ? 'danger' : '') + '"' + (o.disabled ? ' disabled' : '') + '>' + esc(o.label) + '</button>';
+    }).join('') + '</div>', {
+      name: 'choice', noClose: true, bind: function (b) {
+        b.onclick = function (e) { const v = e.target.dataset.v; if (!v || e.target.disabled) return; closeModal(); cb(v); };
+      }
+    });
+  }
+
+  // ---------- world map ----------
+  function openWorldMap() {
+    const g = WV.Game.get(); if (!g) return;
+    const here = WV.MAP_DISTRICT[g.mapId];
+    const html = '<p class="note">Districts open as the story moves on. Travelling takes 1 hour.</p><div class="wmap">' + WV.DISTRICTS.map(function (d, i) {
+      const open = WV.Story.unlocked(g.w, d.id);
+      return '<div class="dcard' + (open ? '' : ' locked') + (here === d.id ? ' here' : '') + '" style="--dc:' + d.color + '">' +
+        '<div class="dn">' + (i + 1) + '</div><b>' + d.name + '</b><span>' + d.place + ' · ' + d.theme + '</span>' +
+        (open ? '<p>' + d.blurb + '</p><div class="dest">' + d.dest.map(function (t, k) {
+          const cur = g.mapId === t.map;
+          return '<button data-d="' + d.id + '" data-k="' + k + '"' + (cur ? ' disabled' : '') + '>' + (cur ? 'You are here' : t.label) + '</button>';
+        }).join('') + '</div>' : '<p class="lock">Locked. Opens in Chapter ' + d.chapter + ': ' + WV.CHAPTERS[d.chapter] + '</p>') + '</div>';
+    }).join('') + '</div><p class="quest"><b>Chapter ' + Math.min(g.w.story.ch, 6) + ': ' + WV.CHAPTERS[Math.min(g.w.story.ch, 6)] + '.</b> ' + esc(WV.Story.objective(g.w)) + '</p>';
+    openModal('World Map', html, {
+      name: 'map', bind: function (b) {
+        b.onclick = function (e) {
+          const bt = e.target.closest('button'); if (!bt || !bt.dataset.d) return;
+          const d = WV.DISTRICTS.find(function (x) { return x.id === bt.dataset.d; }), t = d.dest[+bt.dataset.k];
+          closeModal(); WV.Game.travel(t.map, t.x, t.y);
+        };
+      }
+    });
+  }
+
+  // ---------- romance: profile, bonds, gifts ----------
+  function hearts(n) { let s = ''; for (let i = 0; i < 10; i++) s += '<i class="' + (i < n ? 'on' : '') + '"></i>'; return '<span class="hearts" aria-label="' + n + ' of 10 hearts">' + s + '</span>'; }
+  function portraitFor(id, w) {
+    const C = WV.ROMANCE[id];
+    if (id === 'avra' && w.avraGender === 'm') return null;
+    if (id === 'elowen' && !WV.Bonds.rec(w, id).cured) return C.card; // the card shows her human form; still a fine portrait
+    return C.card;
+  }
+  let spriteRaf = 0;
+  function animateSprite(cv, look, scale) {
+    cancelAnimationFrame(spriteRaf);
+    const t0 = performance.now(), dirs = ['down', 'left', 'up', 'right'];
+    const loop = function (now) {
+      if (!document.body.contains(cv)) return;
+      const t = (now - t0) / 1000, g = cv.getContext('2d');
+      g.clearRect(0, 0, cv.width, cv.height);
+      WV.drawCharacter(g, look, cv.width / 2, cv.height - 10, 0.82 * scale, dirs[Math.floor(t / 2.5) % 4], t, true);
+      spriteRaf = requestAnimationFrame(loop);
+    };
+    spriteRaf = requestAnimationFrame(loop);
+  }
+  function itemList(ids) { return ids.map(function (i) { return WV.ITEMS[i] ? WV.ITEMS[i].name : i; }).join(', '); }
+
+  function openProfile(id, first, onDone) {
+    const g = WV.Game.get(), w = g.w, C = WV.ROMANCE[id], r = WV.Bonds.rec(w, id);
+    const name = WV.Bonds.nameOf(id, w), pic = C.art || portraitFor(id, w);
+    const secret = r.secret ? esc(C.secret) : '<span class="lockline">Hidden. Grow closer to learn it.</span>';
+    const html = '<div class="profile" style="--pc:' + C.bg + '">' +
+      '<div class="pf-art">' + (pic ? '<img src="' + pic + '" alt="Profile art of ' + esc(name) + '">' : '') + '<canvas width="140" height="150" class="pf-sprite"></canvas></div>' +
+      '<div class="pf-info"><h2>' + esc(name) + ' <small>' + WV.Bonds.pronounsOf(id, w) + '</small></h2>' +
+      '<p class="vibe">' + esc(C.vibe) + '</p>' + hearts(WV.Bonds.hearts(r)) +
+      '<dl><dt>Race</dt><dd>' + esc(C.race) + '</dd><dt>Home</dt><dd>' + esc(C.district + ' · ' + C.where) + '</dd><dt>Found at</dt><dd>' + esc(C.location) + '</dd>' +
+      '<dt>Personality</dt><dd>' + esc(C.personality) + '</dd><dt>Appearance</dt><dd>' + esc(C.appearance) + '</dd>' +
+      '<dt>Loves</dt><dd>' + esc(itemList(C.loves)) + '</dd>' + (C.hates.length ? '<dt>Hates</dt><dd>' + esc(itemList(C.hates)) + '</dd>' : '') +
+      '<dt>Secret</dt><dd>' + secret + '</dd></dl>' +
+      (first ? '<div class="row end"><button class="primary" data-c="intro">Say hello</button></div>' : '') + '</div></div>';
+    openModal(first ? 'You meet ' + name : name, html, {
+      name: 'profile', noClose: first, wide: true, onClose: first ? onDone : null, bind: function (b) {
+        animateSprite($('.pf-sprite', b), WV.Bonds.lookOf(id, w), 2.2);
+        b.onclick = function (e) { if (e.target.dataset.c === 'intro') closeModal(); };
+      }
+    });
+  }
+
+  function openBond(id) {
+    const g = WV.Game.get(), w = g.w, C = WV.ROMANCE[id], r = WV.Bonds.rec(w, id), name = WV.Bonds.nameOf(id, w);
+    if (!r.met) {
+      r.met = true;
+      openProfile(id, true, function () {
+        WV.Game.dialog(name, C.intro, function () { toast(name + ' added to your Bonds journal (B)'); WV.Game.refreshNpcs(); });
+      });
+      return;
+    }
+    const ev = WV.Bonds.pendingEvent(w, id);
+    if (ev) {
+      WV.Bonds.markEvent(w, id, ev);
+      WV.Game.dialog(name, ev.lines, function () {
+        if (ev.reveal) toast(name + '\'s secret is now in their profile');
+        if (ev.fly) toast(name + ' can fly again!');
+        WV.Game.refreshNpcs();
+      });
+      return;
+    }
+    const render = function () {
+      const h = WV.Bonds.hearts(r), pic = portraitFor(id, w);
+      const today = WV.Bonds.day(w);
+      const partnerTaken = WV.Bonds.partner(w);
+      let extra = '';
+      if (C.curse && r.secret && !r.cured) {
+        const have = Object.keys(C.curse.need).every(function (k) { return (g.p.inventory[k] || 0) >= C.curse.need[k]; });
+        extra += '<button data-c="curse"' + (have ? '' : ' disabled') + '>' + esc(C.curse.label) + ' <small>(' + Object.keys(C.curse.need).map(function (k) { return WV.ITEMS[k].name + ' ' + (g.p.inventory[k] || 0) + '/' + C.curse.need[k]; }).join(', ') + ')</small></button>';
+      }
+      if (r.partner) extra += '<p class="good">' + esc(name) + ' is your partner and lives on your farm.</p>';
+      else if (h >= 8 && !partnerTaken) extra += '<button data-c="propose"' + ((g.p.inventory.promise_charm || 0) > 0 ? '' : ' disabled') + '>Offer a Promise Charm' + ((g.p.inventory.promise_charm || 0) > 0 ? '' : ' <small>(buy one at Rosalind\'s)</small>') + '</button>';
+      return '<div class="bond" style="--pc:' + C.bg + '">' + (pic ? '<img src="' + pic + '" alt="Portrait of ' + esc(name) + '">' : '<canvas width="120" height="140" class="pf-sprite"></canvas>') +
+        '<div><h3>' + esc(name) + ' <small>' + WV.Bonds.pronounsOf(id, w) + '</small></h3>' + hearts(h) +
+        '<p class="note">' + (r.talk === today ? 'You talked today.' : 'You haven\'t talked today.') + ' ' + (r.gift === today ? 'You gave a gift today.' : 'One gift per day.') + '</p>' +
+        '<div class="menu-col"><button class="primary" data-c="talk">Talk</button><button data-c="gift"' + (r.gift === today ? ' disabled' : '') + '>Give a gift</button><button data-c="profile">View profile</button>' + extra + '</div></div></div>';
+    };
+    openModal(name, render(), {
+      name: 'bond', bind: function (b) {
+        const cv = $('.pf-sprite', b); if (cv) animateSprite(cv, WV.Bonds.lookOf(id, w), 1.9);
+        b.onclick = function (e) {
+          const bt = e.target.closest('button'); if (!bt || bt.disabled) return;
+          const c = bt.dataset.c;
+          if (c === 'talk') { const res = WV.Bonds.talk(w, id); closeModal(); WV.Game.dialog(name, [res.line]); if (res.gained) toast('Friendship with ' + name + ' grew'); }
+          if (c === 'gift') openGift(id);
+          if (c === 'profile') openProfile(id, false);
+          if (c === 'curse') {
+            Object.keys(C.curse.need).forEach(function (k) { WV.Game.takeItem(k, C.curse.need[k]); });
+            r.cured = true; r.pts = Math.min(1000, r.pts + 150);
+            closeModal(); WV.Game.refreshNpcs();
+            WV.Game.dialog(name, C.curse.lines, function () { toast(name + '\'s curse is broken!'); });
+          }
+          if (c === 'propose') {
+            WV.Game.takeItem('promise_charm', 1); r.partner = true;
+            closeModal();
+            WV.Game.dialog(name, C.propose, function () { toast(name + ' will move in to your farm'); WV.Game.refreshNpcs(); WV.Game.save(); });
+          }
+        };
+      }
+    });
+  }
+
+  function openGift(id) {
+    const g = WV.Game.get(), w = g.w, name = WV.Bonds.nameOf(id, w), r = WV.Bonds.rec(w, id);
+    r.known = r.known || {};
+    const ids = Object.keys(g.p.inventory).filter(function (k) { return WV.ITEMS[k].type !== 'key'; });
+    const label = { love: 'Loves', like: 'Likes', neutral: 'Neutral', hate: 'Hates' };
+    openModal('Give ' + name + ' a gift', ids.length ? '<div class="list">' + ids.map(function (k) {
+      const it = WV.ITEMS[k], kn = r.known[k];
+      return '<div class="li"><span class="ic">' + itemIcon(k) + '</span><div><b>' + it.name + ' ×' + g.p.inventory[k] + '</b><small>' + (kn ? '<span class="rx ' + kn + '">' + label[kn] + '</span>' : 'Reaction unknown') + '</small></div><button data-id="' + k + '">Give</button></div>';
+    }).join('') + '</div>' : '<p class="note">Your bag is empty.</p>', {
+      name: 'gift', bind: function (b) {
+        b.onclick = function (e) {
+          const k = e.target.dataset.id; if (!k) return;
+          const res = WV.Bonds.gift(w, id, k);
+          if (res.already) { toast('You already gave ' + name + ' a gift today'); return; }
+          WV.Game.takeItem(k, 1); r.known[k] = res.kind;
+          closeModal();
+          WV.Game.dialog(name, [res.line]);
+          toast(res.pts > 0 ? 'Friendship +' + res.pts : 'Friendship ' + res.pts);
+        };
+      }
+    });
+  }
+
+  function openJournal() {
+    const g = WV.Game.get(); if (!g) return;
+    const w = g.w, ch = Math.min(w.story.ch, 6);
+    const story = '<div class="jstory"><h4>Chapter ' + ch + ': ' + WV.CHAPTERS[ch] + '</h4><p>' + esc(WV.Story.objective(w)) + '</p>' +
+      '<ol class="chapters">' + WV.CHAPTERS.slice(1).map(function (t, i) { const n = i + 1; return '<li class="' + (n < ch ? 'done' : n === ch ? 'now' : '') + '">' + (n <= ch ? t : '???') + '</li>'; }).join('') + '</ol></div>';
+    const cards = Object.keys(WV.ROMANCE).map(function (id) {
+      const C = WV.ROMANCE[id], r = WV.Bonds.rec(w, id);
+      if (!r.met) return '<div class="jcard unknown"><div class="q">?</div><b>???</b><small>' + (C.endgame ? 'Finish the story' : C.district) + '</small></div>';
+      const pic = portraitFor(id, w);
+      return '<button class="jcard" data-id="' + id + '" style="--pc:' + C.bg + '">' + (pic ? '<img src="' + pic + '" alt="">' : '<div class="q">' + WV.Bonds.nameOf(id, w)[0] + '</div>') +
+        '<b>' + esc(WV.Bonds.nameOf(id, w)) + (r.partner ? ' ♥' : '') + '</b>' + hearts(WV.Bonds.hearts(r)) + '</button>';
+    }).join('');
+    openModal('Journal', story + '<h4>Bonds</h4><div class="jgrid">' + cards + '</div>', {
+      name: 'journal', wide: true, bind: function (b) {
+        b.onclick = function (e) { const c = e.target.closest('.jcard[data-id]'); if (c) openProfile(c.dataset.id, false); };
+      }
+    });
+  }
+
   const HELP = '<table class="keys">' + [
     ['W A S D / Arrows', 'Move'], ['Space or J', 'Use tool / attack'], ['1 2 3 4', 'Hoe, Watering Can, Seeds, Weapon'], ['Q', 'Switch seed type'],
     ['E', 'Talk, harvest, ship, gather, open doors'], ['K / L', 'Race abilities'], ['Shift', 'Dash (invulnerable)'], ['H / T', 'Drink Herb Tea / Spirit Tonic'],
-    ['I or Tab', 'Character & bag'], ['Esc', 'Menu (save, quit)']
+    ['I or Tab', 'Character & bag'], ['M', 'World map (travel between districts)'], ['B', 'Journal: story and bonds'], ['Esc', 'Menu (save, quit)']
   ].map(function (r) { return '<tr><td><kbd>' + r[0] + '</kbd></td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>' +
     '<p><b>Farming:</b> till the field with the Hoe, plant seeds, water every day. Crops grow overnight on days they were watered (rain waters for you). Harvest with E and ship in the bin by your house.</p>' +
-    '<p><b>Adventure:</b> head north through Whisperwood to Ember Hollow. Monsters drop materials Brann can forge into a stronger weapon. Using tools with 0 SP costs HP. Stay out past 2 AM and you will collapse.</p>' +
+    '<p><b>Story:</b> explore Whisperwood, south of your farm, to begin. Each chapter you finish opens a new district on the World Map (M): Etheria, Jubily, Fierian and finally Verdant Steep.</p>' +
+    '<p><b>Bonds:</b> characters with a <b>!</b> over their head are new. Talk to them to see their profile and meet them. Talk every day and give gifts to raise hearts. Hearts unlock scenes and secrets; at 8 hearts a Promise Charm asks them to be your partner.</p>' +
+    '<p><b>Adventure:</b> monsters drop materials Brann can forge into a stronger weapon. Using tools with 0 SP costs HP. Stay out past 2 AM and you will collapse.</p>' +
     '<p><b>Saving:</b> sleep at home, or use Save in the Esc menu. Each of the 4 slots is saved in this browser.</p>';
 
   function openPause() {
-    openModal('Menu', '<div class="menu-col"><button class="primary" data-c="resume">Resume</button><button data-c="save">Save game (Slot ' + WV.Game.get().slot + ')</button><button data-c="inv">Character & bag</button><button data-c="help">How to play</button><button class="danger" data-c="quit">Quit to title</button></div>', {
+    openModal('Menu', '<div class="menu-col"><button class="primary" data-c="resume">Resume</button><button data-c="save">Save game (Slot ' + WV.Game.get().slot + ')</button><button data-c="inv">Character & bag</button><button data-c="map">World map</button><button data-c="journal">Journal</button><button data-c="help">How to play</button><button class="danger" data-c="quit">Quit to title</button></div>', {
       name: 'pause', bind: function (b) {
         b.onclick = function (e) {
           const c = e.target.dataset.c;
           if (c === 'resume') closeModal();
           if (c === 'save') { WV.Game.save(); closeModal(); toast('Saved to Slot ' + WV.Game.get().slot); }
           if (c === 'inv') { closeModal(); openInventory(); }
+          if (c === 'map') { closeModal(); openWorldMap(); }
+          if (c === 'journal') { closeModal(); openJournal(); }
           if (c === 'help') openModal('How to play', HELP, { name: 'help' });
           if (c === 'quit') confirmBox('Quit to title?', 'Progress since your last save will be lost.', 'Quit', function () { WV.Game.stop(); show('title'); });
         };
@@ -355,6 +549,7 @@ WV.UI = (function () {
       const r = WV.RACES[race];
       const l = Object.assign({ race: race, path: path || 'water' }, JSON.parse(JSON.stringify(r.look)));
       if (race === 'nymph') Object.assign(l, r.paths[l.path].look);
+      l.pronouns = (look && look.pronouns) || 'they';
       return l;
     }
 
@@ -394,6 +589,7 @@ WV.UI = (function () {
         '<li><kbd>Shift</kbd><b>' + r.dash + '</b></li>' + r.perks.map(function (k) { return '<li class="perk">' + k + '</li>'; }).join('') + '</ul>' +
         '<p class="note">Weapon: ' + r.weaponName + '</p>';
       $('#cr-opts').innerHTML =
+        '<h4>Pronouns</h4>' + chips('pronouns', WV.CUSTOM.pronouns) +
         '<h4>Hair</h4>' + chips('hairStyle', WV.CUSTOM.hairStyles) + swatches('hair', WV.CUSTOM.hairColors) +
         '<h4>Eyes</h4>' + swatches('eyes', WV.CUSTOM.eyeColors) +
         '<h4>Skin</h4>' + swatches('skin', WV.CUSTOM.skinTones) +
@@ -439,7 +635,7 @@ WV.UI = (function () {
       const data = WV.newSaveData(name.slice(0, 16), JSON.parse(JSON.stringify(look)));
       WV.Save.save(slot, data);
       startGame(WV.Save.load(slot), slot);
-      setTimeout(function () { toast('Welcome to Verdant Farm, ' + name + '! Press Esc for help.'); }, 600);
+      
     }
 
     function startPreview() {
@@ -528,11 +724,11 @@ WV.UI = (function () {
     });
     $('#slots-back').onclick = function () { show('title'); };
     $('#modal .x').onclick = closeModal;
-    $('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal' && modalOpen !== 'day') closeModal(); });
+    $('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal' && modalOpen !== 'day' && modalOpen !== 'choice') closeModal(); });
     window.addEventListener('keydown', function (e) {
       if (!modalOpen) return;
-      if (e.code === 'Escape' || ((e.code === 'KeyI' || e.code === 'Tab') && modalOpen === 'inv')) {
-        e.preventDefault(); if (modalOpen !== 'day') closeModal();
+      if (e.code === 'Escape' || ((e.code === 'KeyI' || e.code === 'Tab') && modalOpen === 'inv') || (e.code === 'KeyM' && modalOpen === 'map') || (e.code === 'KeyB' && modalOpen === 'journal')) {
+        e.preventDefault(); if (modalOpen !== 'day' && modalOpen !== 'choice') closeModal();
       } else if ((e.code === 'Enter' || e.code === 'KeyE' || e.code === 'Space') && modalOpen === 'day') {
         e.preventDefault(); closeModal();
       } else if (['Space', 'KeyE', 'KeyJ'].indexOf(e.code) >= 0 && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'INPUT') {
@@ -544,7 +740,8 @@ WV.UI = (function () {
 
   const API = {
     init: init, toast: toast, dialog: dialog, updateHud: updateHud, dayReport: dayReport,
-    openShop: openShop, openBin: openBin, openForge: openForge, openHome: openHome, openInventory: openInventory, openPause: openPause
+    openShop: openShop, openBin: openBin, openForge: openForge, openHome: openHome, openInventory: openInventory, openPause: openPause,
+    choice: choice, openWorldMap: openWorldMap, openBond: openBond, openProfile: openProfile, openJournal: openJournal
   };
   return API;
 })();

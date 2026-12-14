@@ -4,8 +4,8 @@
 WV.Sprites = (function () {
   const CELL = 64, FEET = 58;
   const ROWS = { down: 0, left: 1, right: 2, up: 3 };
-  const NONE = 0, KEEP = 1, HAIR = 2, SKIN = 3, EYES = 4, SHIRT = 5, PANTS = 6;
-  let base = null, cls = null, light = null, heads = [], refL = {};
+  const NONE = 0, KEEP = 1, HAIR = 2, SKIN = 3, EYES = 4, SHIRT = 5, PANTS = 6, LEAF = 7;
+  let base = null, cls = null, light = null, heads = [], eyeBox = [], refL = {};
   let isReady = false;
   const waiting = [];
   const cache = {};
@@ -44,7 +44,7 @@ WV.Sprites = (function () {
     const d = base.data, W = base.width;
     cls = new Uint8Array(W * base.height); light = new Float32Array(W * base.height);
     const sums = {}, counts = {};
-    for (let i = 0; i < 16; i++) heads.push({ x0: 99, x1: -1, y0: 99, y1: -1 });
+    for (let i = 0; i < 16; i++) { heads.push({ x0: 99, x1: -1, y0: 99, y1: -1 }); eyeBox.push({ x0: 99, x1: -1, y0: 99, y1: -1 }); }
     for (let y = 0; y < base.height; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x;
       if (d[i * 4 + 3] < 128) { cls[i] = NONE; continue; }
@@ -53,16 +53,18 @@ WV.Sprites = (function () {
       const ly = y % CELL, row = Math.floor(y / CELL);
       const headZone = row === 3 ? 36 : 30;
       let k = KEEP;
-      if (ly < headZone && ly >= 18 && ly <= 27 && row !== 3 && h > 60 && h < 175 && l < 0.55 && s > 0.08) k = EYES;
+      if (ly <= 16 && h > 60 && h < 175 && s > 0.15) k = LEAF; // Ren's leaf accessory
+      else if (ly < headZone && ly >= 18 && ly <= 27 && row !== 3 && h > 60 && h < 175 && l < 0.55 && s > 0.08) k = EYES;
       else if (h < 45 || h > 340) {
         if (ly < headZone && l < 0.42) k = HAIR;
-        else if (l >= 0.4 && s >= 0.35 && l < 0.8) k = SKIN;
+        else if (l >= 0.4 && s >= 0.35 && l < 0.8) k = (ly < (row === 3 ? 27 : 16)) ? HAIR : SKIN; // light strands on top of the head are hair
       }
       if (k === KEEP && l >= 0.6 && s < 0.65 && h >= 18 && h <= 65 && ly > 26) k = SHIRT;
       if (k === KEEP && h >= 40 && h <= 110 && s < 0.5 && l < 0.55 && ly >= 36 && ly < 52) k = PANTS;
       cls[i] = k; light[i] = l;
+      if (k === EYES) { const eb = eyeBox[row * 4 + Math.floor(x / CELL)], ex = x % CELL; eb.x0 = Math.min(eb.x0, ex); eb.x1 = Math.max(eb.x1, ex); eb.y0 = Math.min(eb.y0, ly); eb.y1 = Math.max(eb.y1, ly); }
       if (k > KEEP) { sums[k] = (sums[k] || 0) + l; counts[k] = (counts[k] || 0) + 1; }
-      if ((k === HAIR || k === SKIN) && ly < headZone) {
+      if ((k === HAIR || k === SKIN || k === LEAF) && ly < headZone) {
         const hb = heads[row * 4 + Math.floor(x / CELL)], lx = x % CELL;
         hb.x0 = Math.min(hb.x0, lx); hb.x1 = Math.max(hb.x1, lx); hb.y0 = Math.min(hb.y0, ly); hb.y1 = Math.max(hb.y1, ly);
       }
@@ -84,7 +86,7 @@ WV.Sprites = (function () {
   }
 
   function keyOf(look) {
-    return [look.race, look.path, look.hair, look.skin, look.eyes, look.outfit, look.outfit2, look.hairStyle].join('|');
+    return [look.race, look.path, look.hair, look.skin, look.eyes, look.outfit, look.outfit2, look.hairStyle, look.leaf ? 1 : 0, (look.extras || []).join(',')].join('|');
   }
 
   function recolored(look) {
@@ -96,10 +98,12 @@ WV.Sprites = (function () {
     targets[EYES] = [hexHsl(look.eyes), 0.6];
     targets[SHIRT] = [hexHsl(look.outfit), 0.9];
     targets[PANTS] = [hexHsl(look.outfit2), 1];
+    if (!look.leaf) targets[LEAF] = [hexHsl(look.hair), 0.5];
     for (let i = 0; i < cls.length; i++) {
       const t = targets[cls[i]]; if (!t) continue;
       const th = t[0];
-      const l = Math.max(0.03, Math.min(0.97, th[2] + (light[i] - refL[cls[i]]) * t[1]));
+      const ref = cls[i] === LEAF ? 0.35 : refL[cls[i]];
+      const l = Math.max(0.03, Math.min(0.97, th[2] + (light[i] - ref) * t[1]));
       const c = rgb(th[0], th[1], l);
       d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2];
     }
@@ -129,9 +133,35 @@ WV.Sprites = (function () {
       });
       g.restore();
     }
+    const ex = look.extras || [];
+    if (ex.indexOf('featherwings') >= 0) {
+      const cols = ['#8a6a40', '#c8a070', '#efd6a6'];
+      [-1, 1].forEach(function (sd) {
+        if (row === 1 && sd < 0) return; if (row === 2 && sd > 0) return;
+        const bx = row === 1 ? cx + 3 : row === 2 ? cx - 3 : cx;
+        const dir = row === 1 ? 1 : row === 2 ? -1 : sd;
+        const wy = oy + hb.y1 + 4;
+        for (let f = 0; f < 4; f++) {
+          g.fillStyle = cols[f % 3];
+          g.beginPath(); g.ellipse(bx + dir * (8 + f * 3), wy - 6 + f * 4, 9 - f, 3, dir * (-0.9 + f * 0.35), 0, 7); g.fill();
+        }
+      });
+    }
+    if (ex.indexOf('wolf') >= 0) {
+      const tx = row === 1 ? cx + 11 : row === 2 ? cx - 11 : row === 3 ? cx : cx + 9;
+      const ty = oy + (row === 3 ? 44 : 42);
+      g.fillStyle = shade(look.hair, -18); g.beginPath(); g.ellipse(tx, ty, row === 3 ? 5 : 4, 8, row === 1 ? 0.5 : row === 2 ? -0.5 : 0.2, 0, 7); g.fill();
+      g.fillStyle = look.hair; g.beginPath(); g.ellipse(tx, ty - 1, row === 3 ? 3.5 : 2.5, 6, row === 1 ? 0.5 : row === 2 ? -0.5 : 0.2, 0, 7); g.fill();
+    }
     if (look.hairStyle === 'long' && row !== 3) {
-      const w = hb.x1 - hb.x0 - 4;
-      px(g, ox + hb.x0 + 2, oy + hb.y0 + 10, w, hb.y1 - hb.y0 + 2, hairD);
+      // loose strands falling behind the shoulders, with ragged ends
+      const mid = (hb.x0 + hb.x1) / 2, base = hb.y1 - hb.y0 + 6;
+      for (let x = hb.x0 + 1; x <= hb.x1 - 1; x++) {
+        const len = Math.round(base - Math.abs(x - mid) * 0.35 + ((x * 7) % 4));
+        const c = x === hb.x0 + 1 || x === hb.x1 - 1 ? shade(look.hair, -45) : (x % 3 === 0 ? shade(look.hair, -28) : hairD);
+        px(g, ox + x, oy + hb.y0 + 8, 1, len, c);
+        px(g, ox + x, oy + hb.y0 + 8 + len, 1, 1, shade(look.hair, -45));
+      }
     }
     if (look.hairStyle === 'ponytail') {
       if (row === 1) px(g, ox + hb.x1 - 2, oy + hb.y0 + 12, 5, 16, hairD);
@@ -145,7 +175,9 @@ WV.Sprites = (function () {
     const top = oy + hb.y0;
     const ear = look.race === 'nymph' ? (look.path === 'fire' ? '#f08a5a' : '#8fd3f0') : shade(look.skin, -6);
     const line = shade(look.skin, -40);
-    if (look.race !== 'human') {
+    const ex = look.extras || [];
+    const has = function (k) { return ex.indexOf(k) >= 0; };
+    if (look.race !== 'human' || has('ears')) {
       const ey = oy + hb.y0 + Math.round((hb.y1 - hb.y0) * 0.62);
       const sides = row === 1 ? [1] : row === 2 ? [-1] : [-1, 1];
       sides.forEach(function (sd) {
@@ -173,6 +205,42 @@ WV.Sprites = (function () {
         const cols = ['#f2a7c3', '#fff3f7', '#c8b2ec'];
         for (let i = 0; i < 6; i++) px(g, ox + hb.x0 + 3 + i * Math.max(2, (hb.x1 - hb.x0 - 6) / 6), top + 2, 2, 2, cols[i % 3]);
       }
+    }
+    const eb = eyeBox[row * 4 + Math.round((ox) / CELL)];
+    if (has('glasses') && row !== 3 && eb && eb.x1 >= 0) {
+      const fc = '#2a2228';
+      const lens = function (x0, x1) { const w = x1 - x0 + 3, y = oy + eb.y0 - 1, h = eb.y1 - eb.y0 + 3; px(g, ox + x0 - 1, y, w, 1, fc); px(g, ox + x0 - 1, y + h - 1, w, 1, fc); px(g, ox + x0 - 1, y, 1, h, fc); px(g, ox + x0 - 1 + w - 1, y, 1, h, fc); };
+      if (row === 0) { const mid = Math.round((eb.x0 + eb.x1) / 2); lens(eb.x0, mid - 2); lens(mid + 2, eb.x1); px(g, ox + mid - 1, oy + eb.y0, 3, 1, fc); }
+      else lens(eb.x0, eb.x1);
+    }
+    if (has('beanie')) {
+      const bc = '#8c1f2a';
+      px(g, ox + hb.x0, top - 2, hb.x1 - hb.x0 + 1, 7, bc);
+      px(g, ox + hb.x0 + 2, top - 4, hb.x1 - hb.x0 - 3, 2, bc);
+      px(g, ox + hb.x0, top + 3, hb.x1 - hb.x0 + 1, 2, shade(bc, -25));
+      px(g, cx - 1, top - 6, 3, 2, '#e8dcc8');
+    }
+    if (has('scarf')) {
+      const sc = '#7fa6c8';
+      px(g, cx - 7, oy + 29, 15, 3, sc); px(g, cx - 7, oy + 31, 15, 1, shade(sc, -30));
+      if (row === 0) px(g, cx + 2, oy + 32, 3, 6, sc);
+    }
+    if (has('wolf')) {
+      const ec = look.hair, inner = '#f0b8c8';
+      const xs = row === 0 || row === 3 ? [hb.x0 + 3, hb.x1 - 7] : row === 1 ? [hb.x0 + 6] : [hb.x1 - 10];
+      xs.forEach(function (x) {
+        for (let i = 0; i < 7; i++) { const w = Math.max(1, 5 - Math.floor(i * 0.7)); px(g, ox + x + Math.floor((5 - w) / 2), top + 1 - i, w, 1, i === 6 ? shade(ec, -30) : ec); }
+        if (row !== 3) px(g, ox + x + 2, top - 3, 1, 3, inner);
+      });
+    }
+    if (has('horns')) {
+      const hc = '#1f2c4a', hl = '#6a8ac0';
+      const sides = row === 1 ? [1] : row === 2 ? [-1] : [-1, 1];
+      sides.forEach(function (sd) {
+        const bx = sd < 0 ? ox + hb.x0 + 3 : ox + hb.x1 - 4;
+        const back = row === 1 ? 1 : row === 2 ? -1 : sd;
+        for (let i = 0; i < 7; i++) px(g, bx + back * Math.floor(i * i / 9), top + 1 - i, 2, 2, i < 2 ? hl : hc);
+      });
     }
     if (row === 3 && look.hairStyle === 'long') px(g, ox + hb.x0 + 3, oy + hb.y1 - 4, hb.x1 - hb.x0 - 6, 12, shade(look.hair, -8));
     if (row === 3 && look.hairStyle === 'ponytail') { px(g, cx - 2, oy + hb.y1 - 6, 5, 14, shade(look.hair, -8)); px(g, cx - 2, oy + hb.y1 - 7, 5, 2, look.outfit2); }
@@ -208,13 +276,26 @@ WV.Sprites = (function () {
     const k = scale / 0.82;
     const sx = k * ({ slim: 0.94, average: 1, sturdy: 1.08 }[look.body] || 1);
     const sy = k * (look.height || 1);
-    const bob = look.race === 'fairy' ? Math.round(Math.sin(t * 3) * 1.5 - 2) : 0;
+    const ex = look.extras || [];
+    const ghost = ex.indexOf('ghost') >= 0;
+    let bob = look.race === 'fairy' ? Math.round(Math.sin(t * 3) * 1.5 - 2) : 0;
+    if (ghost) bob = Math.round(Math.sin(t * 2) * 2 - 4);
+    if (look.fly) bob = Math.round(Math.sin(t * 2.5) * 2 - 9);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.globalAlpha *= 0.28; ctx.fillStyle = '#000';
     ctx.beginPath(); ctx.ellipse(x, y, 11 * sx, 3.5 * sy, 0, 0, 7); ctx.fill();
     ctx.globalAlpha /= 0.28;
+    if (ghost) ctx.globalAlpha *= 0.62;
     ctx.drawImage(sheet, col * CELL, row * CELL, CELL, CELL, Math.round(x - 32 * sx), Math.round(y - FEET * sy + bob * k), Math.round(CELL * sx), Math.round(CELL * sy));
+    if (ex.indexOf('books') >= 0) {
+      const cols = ['#8a5a3a', '#4a6a9a', '#7a3a4a'];
+      for (let i = 0; i < 3; i++) {
+        const a = t * 1.3 + i * 2.1, bx = x + Math.cos(a) * 20 * k, by = y - 34 * k + Math.sin(a * 1.4) * 8 * k;
+        ctx.fillStyle = cols[i]; ctx.fillRect(Math.round(bx - 4 * k), Math.round(by - 3 * k), Math.round(8 * k), Math.round(6 * k));
+        ctx.fillStyle = '#efe6d2'; ctx.fillRect(Math.round(bx - 3 * k), Math.round(by - 2 * k), Math.round(6 * k), Math.max(1, Math.round(1 * k)));
+      }
+    }
     ctx.restore();
   }
 

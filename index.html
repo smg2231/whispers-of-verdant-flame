@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Whispers of Verdant Flame</title>
-<meta name="claude:search" content="A browser farming and action RPG in a fantasy village. Create a Human, Elf, Fairy or Nymph hero with custom hair, eyes, face and body, then till, plant, water and ship crops and fight monsters with race abilities. Four local save slots. A farm-life adventure game in the cozy harvest-sim genre.">
+<meta name="claude:search" content="A browser farming and action RPG in a fantasy village. Create a Human, Elf, Fairy or Nymph hero, farm and fight monsters, carry a stolen dragon egg through five story-locked districts and befriend or romance six characters, each with a profile and intro. Four local save slots. A farm-life adventure game in the cozy harvest-sim genre.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -76,7 +76,8 @@
         </div>
         <div id="hotbar"></div>
         <div id="abil"></div>
-        <div class="hint">E interact · I bag · Esc menu</div>
+        <div id="h-quest"></div>
+        <div class="hint">E interact · I bag · M map · B journal · Esc menu</div>
       </div>
       <div id="dialog" class="hidden"></div>
       <div id="toasts"></div>
@@ -98,6 +99,8 @@
 <script src="js/sprites.js"></script>
 <script src="js/painted-grids.js"></script>
 <script src="js/maps.js"></script>
+<script src="js/pixelmaps.js"></script>
+<script src="js/story.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
 <script>WV.Sprites.onReady(function () { WV.UI.init(); });</script>

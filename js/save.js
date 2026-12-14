@@ -2,7 +2,7 @@
 WV.Save = (function () {
   const SLOTS = 4;
   const KEY = function (n) { return 'wovf.save.slot' + n; };
-  const VERSION = 2;
+  const VERSION = 3;
   let memory = {}; // fallback when localStorage is blocked
 
   function rawGet(k) {
@@ -38,6 +38,13 @@ WV.Save = (function () {
       const old = { tousled: 'shaggy', bob: 'shaggy', spiky: 'shaggy', buzz: 'shaggy' };
       if (old[data.player.look.hairStyle]) data.player.look.hairStyle = old[data.player.look.hairStyle];
       data.version = 2;
+    }
+    if (data.version < 3) {
+      // v3 added the story chapters, districts and bonds
+      data.world.story = data.world.story || { ch: 1, visited: {} };
+      data.world.bonds = data.world.bonds || {};
+      data.world.avraGender = data.world.avraGender || (Math.random() < 0.5 ? 'f' : 'm');
+      data.version = 3;
     }
     return data;
   }

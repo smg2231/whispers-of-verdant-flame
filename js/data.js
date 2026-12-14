@@ -21,7 +21,7 @@ WV.RACES = {
       { id: 'pulse', name: 'Kinetic Pulse', cost: 15, cd: 3, desc: 'Shockwave that pushes back foes.' },
       { id: 'drive', name: 'Channel Drive', cost: 30, cd: 30, desc: 'Damage, speed and tools amplified for 12s.' }
     ],
-    look: { skin: '#c98a5a', hair: '#6b4226', eyes: '#3f8a3c', hairStyle: 'shaggy', eyeShape: 'round', mouth: 'smile', body: 'average', height: 1, outfit: '#ece4d4', outfit2: '#5f6b3a' }
+    look: { skin: '#f1c9a5', hair: '#c98b4a', eyes: '#2f6fae', hairStyle: 'shaggy', eyeShape: 'round', mouth: 'smile', body: 'average', height: 1, outfit: '#2f6fae', outfit2: '#3a2f28' }
   },
   elf: {
     name: 'Elf', title: 'Windborne', tag: 'Mobility · Control · Utility',
@@ -90,6 +90,7 @@ WV.raceInfo = function (race, path) {
 
 // ---------- Customization options ----------
 WV.CUSTOM = {
+  pronouns: [['he', 'He/Him'], ['she', 'She/Her'], ['they', 'They/Them']],
   hairStyles: [['shaggy', 'Shaggy'], ['long', 'Long'], ['ponytail', 'Ponytail']],
   eyeShapes: [['round', 'Round'], ['sharp', 'Sharp'], ['gentle', 'Gentle'], ['sleepy', 'Sleepy']],
   mouths: [['smile', 'Smile'], ['neutral', 'Calm'], ['grin', 'Grin'], ['smirk', 'Smirk']],

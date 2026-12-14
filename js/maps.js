@@ -76,6 +76,11 @@ WV.buildMaps = function () {
     bridge: [[60, 13, 9, 5], [40, 30, 9, 4]],
     field: [[3, 15, 21, 5], [6, 20, 15, 1], [10, 21, 9, 1]],
     objects: [{ type: 'bin', x: 21, y: 26, painted: true }, { type: 'door', x: 18, y: 11, label: 'Home' }],
+    npcs: [
+      { id: 'ren', romance: 'ren', name: 'Ren', x: 34.5, y: 31.6, role: 'romance', look: WV.ROMANCE.ren.look, lines: [], when: function (w) { return !(w.bonds && w.bonds.ren && w.bonds.ren.partner); } }
+    ].concat(Object.keys(WV.ROMANCE).map(function (id) {
+      return { id: id + '_home', romance: id, name: WV.ROMANCE[id].name, x: 21.5, y: 14.4, role: 'romance', look: WV.ROMANCE[id].look, lines: [], when: function (w) { return !!(w.bonds && w.bonds[id] && w.bonds[id].partner); } };
+    })),
     exits: [{ x: 84, y: 35, w: 1, h: 5, to: 'town', tx: 3, ty: 13 }, { x: 43, y: 47, w: 8, h: 1, to: 'forest', tx: 18.5, ty: 44.5 }]
   });
 
@@ -102,7 +107,7 @@ WV.buildMaps = function () {
       objects: [{ type: 'fountain', x: 19, y: 13 }],
       exits: [{ x: 0, y: 12, w: 1, h: 3, to: 'farm', tx: 82, ty: 37 }],
       npcs: [
-        { id: 'rosalind', name: 'Rosalind', x: 15.5, y: 9, role: 'shop', look: { race: 'human', skin: '#f1c9a5', hair: '#c0392b', eyes: '#4f8a3c', hairStyle: 'long', eyeShape: 'gentle', mouth: 'smile', body: 'slim', height: 1, outfit: '#8c2f39', outfit2: '#ece4d4' },
+        { id: 'rosalind', name: 'Rosalind', x: 15.5, y: 9, role: 'shop', shop: 'rosalind', look: { race: 'human', skin: '#f1c9a5', hair: '#c0392b', eyes: '#4f8a3c', hairStyle: 'long', eyeShape: 'gentle', mouth: 'smile', body: 'slim', height: 1, outfit: '#8c2f39', outfit2: '#ece4d4' },
           lines: ['Welcome to the General Store! Seeds, teas and tonics.'] },
         { id: 'brann', name: 'Brann', x: 26.5, y: 9, role: 'forge', look: { race: 'nymph', path: 'fire', skin: '#d9a090', hair: '#3a2422', eyes: '#f0a020', hairStyle: 'shaggy', eyeShape: 'sharp', mouth: 'smirk', body: 'sturdy', height: 1.08, outfit: '#3a2422', outfit2: '#e0713c' },
           lines: ['The forge burns hot today. Bring me materials and I will hone your weapon.'] },
@@ -110,7 +115,9 @@ WV.buildMaps = function () {
           lines: [
             'Water your crops every day, unless it rains. They only grow on days they drink.',
             'Put what you grow in the shipping bin. The coin arrives the next morning.',
-            'Whisperwood lies north of your farm. Beyond it, Ember Hollow... and something old and burning.',
+            'Whisperwood lies south of your farm. Deeper still, Ember Hollow... and something old and burning.',
+            'A dragon egg? Then it belongs to the Royal Dragon of Verdant Steep. The road there runs through Etheria, Jubily and Fierian.',
+            'Ren, the woodcutter, lives in the glade by your farm. Shy lad. Kind heart.',
             'Sleep in your home to write your diary. That is how your journey is saved.',
             'Every seed has its season. Check the packet before you plant.'
           ] },
@@ -140,6 +147,11 @@ WV.buildMaps = function () {
     open: [[70, 29, 4, 13], [15, 42, 8, 6], [30, 33, 12, 4]],
     bridge: [[30, 34, 12, 6]],
     exits: [{ x: 15, y: 47, w: 8, h: 1, to: 'farm', tx: 47, ty: 45.2 }, { x: 70, y: 41, w: 4, h: 1, to: 'hollow', tx: 20, ty: 25 }],
+    triggers: [{ id: 'hunters', x: 38, y: 21, w: 12, h: 9 }],
+    npcs: [
+      { id: 'garr', name: 'Hunter Garr', x: 42.5, y: 25.4, role: 'talk', look: WV.HUNTER_LOOK, lines: ['Move along, farmer.'], when: function (w) { return w.story.ch === 1 && !w.story.eggChoice; } },
+      { id: 'lisk', name: 'Hunter Lisk', x: 45, y: 25.6, role: 'talk', look: WV.HUNTER2_LOOK, lines: ['Nothing to see here.'], when: function (w) { return w.story.ch === 1 && !w.story.eggChoice; } }
+    ],
     forage: [
       { id: 'f0', x: 8, y: 45, item: 'wild_herb' }, { id: 'f1', x: 44, y: 11, item: 'glowshroom' }, { id: 'f2', x: 33, y: 29, item: 'wild_lavender' },
       { id: 'f3', x: 46, y: 24, item: 'wild_herb' }, { id: 'f4', x: 25, y: 35, item: 'wild_herb' }, { id: 'f5', x: 58, y: 10, item: 'glowshroom' },
@@ -166,5 +178,6 @@ WV.buildMaps = function () {
     };
   })();
 
+  WV.buildDistrictMaps(maps);
   return maps;
 };
